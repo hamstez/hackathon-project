@@ -1,0 +1,194 @@
+import { useEffect, useMemo, useState, type FormEvent } from 'react'
+import {
+  Alert,
+  Avatar,
+  Box,
+  Button,
+  Card,
+  CardContent,
+  Chip,
+  CircularProgress,
+  FormControl,
+  InputAdornment,
+  MenuItem,
+  Paper,
+  Select,
+  Stack,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableRow,
+  TextField,
+  Typography,
+} from '@mui/material'
+import { api, type ChatReply, type HourlyPoint, type Overview } from './api'
+import { TrendChart } from './TrendChart'
+
+const shiftsOptions = [5, 10, 15, 30]
+const number = (value: number) => new Intl.NumberFormat('ru-RU').format(value)
+const percent = (value: number | null) => value === null ? '—' : `${value.toFixed(1).replace('.', ',')}%`
+
+function MetricCard({ label, value, detail, accent }: { label: string; value: string; detail: string; accent: string }) {
+  return (
+    <Card className="metric-card">
+      <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
+        <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
+          <Box>
+            <Typography variant="body2" color="text.secondary">{label}</Typography>
+            <Typography variant="h5" sx={{ mt: 1.2 }}>{value}</Typography>
+          </Box>
+          <span className="metric-dot" style={{ background: accent }} />
+        </Stack>
+        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.3 }}>{detail}</Typography>
+      </CardContent>
+    </Card>
+  )
+}
+
+function Dashboard() {
+  const [shifts, setShifts] = useState(5)
+  const [area, setArea] = useState('')
+  const [overview, setOverview] = useState<Overview | null>(null)
+  const [points, setPoints] = useState<HourlyPoint[]>([])
+  const [loading, setLoading] = useState(true)
+  const [error, setError] = useState('')
+  const [question, setQuestion] = useState('')
+  const [chatLoading, setChatLoading] = useState(false)
+  const [chatReply, setChatReply] = useState<ChatReply | null>(null)
+  const [chatError, setChatError] = useState('')
+
+  useEffect(() => {
+    let active = true
+    setLoading(true)
+    setError('')
+    api.overview(shifts)
+      .then((data) => {
+        if (!active) return
+        setOverview(data)
+        setArea((current) => current || data.areas[0]?.area || '')
+      })
+      .catch((reason: Error) => active && setError(reason.message))
+      .finally(() => active && setLoading(false))
+    return () => { active = false }
+  }, [shifts])
+
+  useEffect(() => {
+    if (!area) return
+    let active = true
+    api.trend(shifts, area)
+      .then((data) => active && setPoints(data.points))
+      .catch((reason: Error) => active && setError(reason.message))
+    return () => { active = false }
+  }, [shifts, area])
+
+  const dateRange = useMemo(() => {
+    const from = overview?.period.from
+    const to = overview?.period.to
+    if (!from || !to) return 'Нет данных за период'
+    const fmt = (date: string) => new Date(`${date}T00:00:00`).toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })
+    return `${fmt(from)} — ${fmt(to)}`
+  }, [overview])
+
+  async function submitQuestion(event: FormEvent) {
+    event.preventDefault()
+    if (!question.trim()) return
+    setChatLoading(true)
+    setChatError('')
+    setChatReply(null)
+    try {
+      setChatReply(await api.ask(question.trim()))
+    } catch (reason) {
+      setChatError(reason instanceof Error ? reason.message : 'Не удалось выполнить запрос')
+    } finally {
+      setChatLoading(false)
+    }
+  }
+
+  const totals = overview?.totals
+  const insightDeviation = overview?.insight?.plan_deviation_percent ?? 0
+  return (
+    <Box className="app-shell">
+      <Box component="main" className="main-area">
+        <Box className="topbar">
+          <Typography variant="h6">Аналитика производства</Typography>
+          <Typography variant="body2" color={error ? 'error' : 'success.main'}>{error ? 'Нет подключения' : 'Подключено'}</Typography>
+        </Box>
+
+        <Box className="page-content">
+          <Stack className="page-heading" direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} spacing={2}>
+            <Box><Typography variant="h4">Обзор цеха</Typography><Typography color="text.secondary" sx={{ mt: 0.7 }}>{dateRange} · смена 1</Typography></Box>
+            <FormControl size="small" sx={{ minWidth: 170 }}>
+              <Select value={shifts} onChange={(event) => setShifts(Number(event.target.value))} aria-label="Период">
+                {shiftsOptions.map((value) => <MenuItem key={value} value={value}>Последние {value} смен</MenuItem>)}
+              </Select>
+            </FormControl>
+          </Stack>
+
+          {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+          {loading && !overview ? <Box className="loading-box"><CircularProgress size={28} /></Box> : <>
+            <Box className="metric-grid">
+              <MetricCard label="Плановый выпуск" value={number(totals?.planned_qty ?? 0)} detail="изделий за период" accent="#91a0b5" />
+              <MetricCard label="Годный выпуск" value={number(totals?.good_qty ?? 0)} detail={`${percent(totals?.plan_deviation_percent ?? null)} к плану`} accent="#247b70" />
+              <MetricCard label="Доля брака" value={percent(totals?.defect_rate_percent ?? null)} detail={`${number(totals?.defect_qty ?? 0)} изделий с браком`} accent="#d58b55" />
+            </Box>
+
+            {overview?.insight && <Alert severity="warning" sx={{ mb: 2 }}>{overview.insight.area}: минимальное отклонение от плана {percent(insightDeviation)}.</Alert>}
+            <Box className="content-grid">
+              <Card className="panel chart-panel">
+                <CardContent sx={{ p: { xs: 2, md: 3 } }}>
+                  <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" spacing={1}>
+                    <Box><Typography variant="h6">Выпуск по часам</Typography><Typography variant="body2" color="text.secondary">План, годная продукция и брак</Typography></Box>
+                    <FormControl size="small" sx={{ minWidth: 145 }}>
+                      <Select value={area} onChange={(event) => setArea(event.target.value)} aria-label="Участок">
+                        {(overview?.areas ?? []).map((item) => <MenuItem key={item.area} value={item.area}>{item.area}</MenuItem>)}
+                      </Select>
+                    </FormControl>
+                  </Stack>
+                  {points.length ? <TrendChart points={points} /> : <Box className="empty-chart">Для выбранного периода пока нет почасовых записей.</Box>}
+                </CardContent>
+              </Card>
+
+            </Box>
+
+            <Card className="panel table-panel">
+              <CardContent sx={{ p: 0 }}>
+                <Box className="panel-title-row"><Box><Typography variant="h6">Показатели участков</Typography><Typography variant="body2" color="text.secondary">Сводные значения за выбранный период</Typography></Box><Chip label={`${overview?.period.included_shifts ?? 0} смен`} size="small" /></Box>
+                <Box sx={{ overflowX: 'auto' }}>
+                  <Table size="medium">
+                    <TableHead><TableRow><TableCell>Участок</TableCell><TableCell align="right">План, шт.</TableCell><TableCell align="right">Годный выпуск</TableCell><TableCell align="right">Отклонение</TableCell><TableCell align="right">Брак</TableCell><TableCell align="right">Доля брака</TableCell></TableRow></TableHead>
+                    <TableBody>{(overview?.areas ?? []).map((item) => <TableRow key={item.area} hover>
+                      <TableCell><Stack direction="row" spacing={1.2} alignItems="center"><span className={`area-indicator ${item.area === overview?.insight?.area ? 'warning' : ''}`} />{item.area}</Stack></TableCell>
+                      <TableCell align="right">{number(item.planned_qty)}</TableCell>
+                      <TableCell align="right">{number(item.good_qty)}</TableCell>
+                      <TableCell align="right"><span className={item.plan_deviation_percent !== null && item.plan_deviation_percent < 0 ? 'negative-value' : 'positive-value'}>{percent(item.plan_deviation_percent)}</span></TableCell>
+                      <TableCell align="right">{number(item.defect_qty)}</TableCell>
+                      <TableCell align="right">{percent(item.defect_rate_percent)}</TableCell>
+                    </TableRow>)}</TableBody>
+                  </Table>
+                </Box>
+              </CardContent>
+            </Card>
+
+            <Card id="assistant" className="panel assistant-panel">
+              <CardContent sx={{ p: { xs: 2, md: 3 } }}>
+                <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 2 }}>
+                  <Avatar sx={{ bgcolor: '#e6f1ef', color: '#247b70', width: 40, height: 40 }}>✦</Avatar>
+                  <Box><Typography variant="h6">Спросите данные</Typography><Typography variant="body2" color="text.secondary">Ассистент анализирует показатели выбранного периода</Typography></Box>
+                </Stack>
+                <Box component="form" onSubmit={submitQuestion} className="assistant-form">
+                  <TextField fullWidth value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Например: где сильнее отставание от плана за последние 5 смен?" size="medium" inputProps={{ maxLength: 1000 }} InputProps={{ endAdornment: <InputAdornment position="end"><Button type="submit" variant="contained" disabled={chatLoading || !question.trim()}>{chatLoading ? <CircularProgress size={20} color="inherit" /> : 'Спросить'}</Button></InputAdornment> }} />
+                </Box>
+                {chatError && <Alert severity="error" sx={{ mt: 2 }}>{chatError}</Alert>}
+                {chatReply && <Paper variant="outlined" className="answer-card"><Typography variant="body1">{chatReply.answer}</Typography>{chatReply.intent && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>Запрос: {chatReply.intent.kind === 'hourly_trend' ? 'почасовая динамика' : 'сводка'} · {chatReply.intent.last_shifts} смен{chatReply.intent.area ? ` · ${chatReply.intent.area}` : ''}</Typography>}</Paper>}
+              </CardContent>
+            </Card>
+            <Typography className="footnote">Аналитика рассчитывается на основе данных производственной системы. Языковая модель формулирует запрос и поясняет результат.</Typography>
+          </>}
+        </Box>
+      </Box>
+    </Box>
+  )
+}
+
+export default Dashboard
