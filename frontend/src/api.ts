@@ -42,6 +42,37 @@ export type HourlyTrend = {
   points: HourlyPoint[]
 }
 
+export type DowntimeReport = {
+  period: Overview['period']
+  totals: { downtime_minutes: number; event_count: number }
+  areas: { area: string; downtime_minutes: number; event_count: number }[]
+  events: {
+    work_date: string
+    shift_number: number
+    area: string
+    machine_code: string
+    machine_name: string
+    reason: string
+    starts_at: string
+    ends_at: string
+    duration_minutes: number
+  }[]
+}
+
+export type EquipmentReport = {
+  period: Overview['period']
+  equipment: {
+    area: string
+    machine_code: string
+    machine_name: string
+    available_minutes: number
+    runtime_minutes: number
+    downtime_minutes: number
+    load_percent: number | null
+    availability_percent: number | null
+  }[]
+}
+
 export type ChatReply = {
   answer: string
   intent: {
@@ -74,6 +105,8 @@ export const api = {
     if (area) query.set('area', area)
     return request<HourlyTrend>(`/api/v1/analytics/hourly-trend?${query}`)
   },
+  downtime: (shifts: number) => request<DowntimeReport>(`/api/v1/analytics/downtime?last_shifts=${shifts}`),
+  equipment: (shifts: number) => request<EquipmentReport>(`/api/v1/analytics/equipment?last_shifts=${shifts}`),
   ask: (message: string) =>
     request<ChatReply>('/api/v1/chat/query', {
       method: 'POST',

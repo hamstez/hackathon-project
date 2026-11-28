@@ -14,6 +14,7 @@ body { margin: 0; min-width: 360px; background: #f3f5f8; }
 .metric-card .MuiTypography-caption { font-size: 11px; }
 .metric-dot { width: 9px; height: 9px; display: inline-block; border-radius: 99px; box-shadow: 0 0 0 5px #f2f4f7; margin-top: 4px; }
 .content-grid { display: block; margin-bottom: 16px; }
+.operations-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px; margin-bottom: 16px; }
 .panel { overflow: hidden; }
 .chart-panel .MuiCardContent { min-height: 360px; }
 .empty-chart,.loading-box { min-height: 290px; display: grid; place-items: center; color: #8792a2; font-size: 13px; }
@@ -30,5 +31,7 @@ body { margin: 0; min-width: 360px; background: #f3f5f8; }
 .assistant-form .MuiButton-root { min-width: 100px; }
 .answer-card { background: #f8fafb!important; border-color: #e6ebef!important; padding: 16px 18px; margin-top: 16px; }
 .footnote { color: #9aa4b1; font-size: 10px!important; text-align: center; padding: 8px 0; }
+ .empty-report { padding: 20px; color: #8792a2; font-size: 13px; }
+@media (max-width: 900px) { .operations-grid { grid-template-columns: 1fr; gap: 0; } }
 @media (max-width: 760px) { .topbar { height: 58px; padding-inline: 16px; } .page-content { padding: 24px 15px 34px; } .metric-grid { gap: 9px; } .metric-card .MuiCardContent { padding: 15px!important; } .metric-card .MuiTypography-h5 { font-size: 20px; } .chart-panel .MuiCardContent { min-height: unset; } }
 @media (max-width: 520px) { .metric-grid { grid-template-columns: 1fr; } }

@@ -22,7 +22,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
-import { api, type ChatReply, type HourlyPoint, type Overview } from './api'
+import { api, type ChatReply, type DowntimeReport, type EquipmentReport, type HourlyPoint, type Overview } from './api'
 import { TrendChart } from './TrendChart'
 
 const shiftsOptions = [5, 10, 15, 30]
@@ -51,6 +51,8 @@ function Dashboard() {
   const [area, setArea] = useState('')
   const [overview, setOverview] = useState<Overview | null>(null)
   const [points, setPoints] = useState<HourlyPoint[]>([])
+  const [downtime, setDowntime] = useState<DowntimeReport | null>(null)
+  const [equipment, setEquipment] = useState<EquipmentReport | null>(null)
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [question, setQuestion] = useState('')
@@ -70,6 +72,13 @@ function Dashboard() {
       })
       .catch((reason: Error) => active && setError(reason.message))
       .finally(() => active && setLoading(false))
+    return () => { active = false }
+  }, [shifts])
+
+  useEffect(() => {
+    let active = true
+    api.downtime(shifts).then((data) => active && setDowntime(data)).catch(() => active && setDowntime(null))
+    api.equipment(shifts).then((data) => active && setEquipment(data)).catch(() => active && setEquipment(null))
     return () => { active = false }
   }, [shifts])
 
@@ -169,6 +178,32 @@ function Dashboard() {
                 </Box>
               </CardContent>
             </Card>
+
+            <Box className="operations-grid">
+              <Card className="panel table-panel">
+                <CardContent sx={{ p: 0 }}>
+                  <Box className="panel-title-row"><Box><Typography variant="h6">Простои</Typography><Typography variant="body2" color="text.secondary">События и причины за выбранный период</Typography></Box><Chip label={`${number(downtime?.totals.downtime_minutes ?? 0)} мин`} size="small" /></Box>
+                  <Box sx={{ overflowX: 'auto' }}>
+                    <Table size="medium"><TableHead><TableRow><TableCell>Участок</TableCell><TableCell>Станок</TableCell><TableCell>Причина</TableCell><TableCell>Дата</TableCell><TableCell align="right">Минуты</TableCell></TableRow></TableHead>
+                      <TableBody>{(downtime?.events ?? []).slice(0, 8).map((event, index) => <TableRow key={`${event.machine_code}-${event.starts_at}-${index}`} hover><TableCell>{event.area}</TableCell><TableCell>{event.machine_name}</TableCell><TableCell>{event.reason}</TableCell><TableCell>{new Date(event.work_date).toLocaleDateString('ru-RU')}</TableCell><TableCell align="right">{number(event.duration_minutes)}</TableCell></TableRow>)}</TableBody>
+                    </Table>
+                    {downtime?.events.length === 0 && <Box className="empty-report">За выбранный период простоев нет.</Box>}
+                  </Box>
+                </CardContent>
+              </Card>
+
+              <Card className="panel table-panel">
+                <CardContent sx={{ p: 0 }}>
+                  <Box className="panel-title-row"><Box><Typography variant="h6">Оборудование</Typography><Typography variant="body2" color="text.secondary">Загрузка и доступность станков</Typography></Box><Chip label={`${equipment?.equipment.length ?? 0} станка`} size="small" /></Box>
+                  <Box sx={{ overflowX: 'auto' }}>
+                    <Table size="medium"><TableHead><TableRow><TableCell>Участок</TableCell><TableCell>Станок</TableCell><TableCell align="right">Загрузка</TableCell><TableCell align="right">Доступность</TableCell><TableCell align="right">Простой, мин</TableCell></TableRow></TableHead>
+                      <TableBody>{(equipment?.equipment ?? []).map((item) => <TableRow key={item.machine_code} hover><TableCell>{item.area}</TableCell><TableCell>{item.machine_name}</TableCell><TableCell align="right">{percent(item.load_percent)}</TableCell><TableCell align="right">{percent(item.availability_percent)}</TableCell><TableCell align="right">{number(item.downtime_minutes)}</TableCell></TableRow>)}</TableBody>
+                    </Table>
+                    {equipment?.equipment.length === 0 && <Box className="empty-report">Нет данных об оборудовании за выбранный период.</Box>}
+                  </Box>
+                </CardContent>
+              </Card>
+            </Box>
 
             <Card id="assistant" className="panel assistant-panel">
               <CardContent sx={{ p: { xs: 2, md: 3 } }}>
