@@ -55,3 +55,21 @@ class HourlyTrendResponse(ApiModel):
     last_shifts: int
     area: str | None
     points: list[HourlyPointResponse]
+
+
+class AnalyticsIntent(ApiModel):
+    kind: Literal["overview", "hourly_trend", "unsupported"]
+    last_shifts: int = Field(default=5, ge=1, le=30)
+    area: str | None = Field(default=None, min_length=1, max_length=120)
+    needs_clarification: bool = False
+    clarification_question: str | None = Field(default=None, max_length=300)
+
+
+class ChatQueryRequest(ApiModel):
+    message: str = Field(min_length=1, max_length=1000)
+
+
+class ChatQueryResponse(ApiModel):
+    answer: str
+    intent: AnalyticsIntent | None
+    result: OverviewResponse | HourlyTrendResponse | None

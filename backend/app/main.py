@@ -6,7 +6,13 @@ from sqlalchemy.orm import Session
 from backend.app.analytics import build_overview
 from backend.app.analytics_repository import load_hourly_trend, load_recent_production_records
 from backend.app.db import get_session
-from backend.app.schemas import HourlyTrendResponse, OverviewResponse
+from backend.app.llm import explain_result, parse_analytics_intent
+from backend.app.schemas import (
+    ChatQueryRequest,
+    ChatQueryResponse,
+    HourlyTrendResponse,
+    OverviewResponse,
+)
 
 app = FastAPI(
     title="BI-система производственной эффективности",
@@ -48,3 +54,40 @@ def hourly_trend(
         "area": area,
         "points": load_hourly_trend(session, last_shifts, area),
     }
+
+
+@app.post(
+    "/api/v1/chat/query",
+    response_model=ChatQueryResponse,
+    tags=["Чат"],
+)
+async def chat_query(
+    request: ChatQueryRequest,
+    session: Session = Depends(get_session),
+) -> dict:
+    intent = await parse_analytics_intent(request.message)
+    if intent.needs_clarification:
+        return {
+            "answer": intent.clarification_question or "Уточните, пожалуйста, период или участок.",
+            "intent": intent,
+            "result": None,
+        }
+    if intent.kind == "unsupported":
+        return {
+            "answer": "Пока я отвечаю только на вопросы о выпуске, плане и браке в цехе.",
+            "intent": intent,
+            "result": None,
+        }
+
+    if intent.kind == "hourly_trend":
+        result = {
+            "last_shifts": intent.last_shifts,
+            "area": intent.area,
+            "points": load_hourly_trend(session, intent.last_shifts, intent.area),
+        }
+    else:
+        records = load_recent_production_records(session, intent.last_shifts)
+        result = build_overview(records, intent.last_shifts, data_source="postgresql")
+
+    answer = await explain_result(request.message, result)
+    return {"answer": answer, "intent": intent, "result": result}
