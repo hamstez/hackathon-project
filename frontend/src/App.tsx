@@ -198,7 +198,7 @@ function Dashboard() {
                   />
                 </Box>
                 {chatError && <Alert severity="error" sx={{ mt: 2 }}>{chatError}</Alert>}
-                {chatReply && <Paper variant="outlined" className="answer-card"><Typography variant="body1">{chatReply.answer}</Typography>{chatReply.intent && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>Запрос: {chatReply.intent.kind === 'hourly_trend' ? 'почасовая динамика' : 'сводка'} · {chatReply.intent.last_shifts} смен{chatReply.intent.area ? ` · ${chatReply.intent.area}` : ''}</Typography>}</Paper>}
+                {chatReply && <Paper variant="outlined" className="answer-card"><Typography variant="body1">{chatReply.answer}</Typography>{chatReply.intent && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>Запрос: {({ overview: 'сводка', hourly_trend: 'почасовая динамика', downtime: 'анализ простоев', equipment: 'загрузка оборудования', unsupported: 'вне аналитики' })[chatReply.intent.kind]} · {chatReply.intent.last_shifts} смен{chatReply.intent.area ? ` · ${chatReply.intent.area}` : ''}</Typography>}</Paper>}
               </CardContent>
             </Card>
             <Typography className="footnote">Аналитика рассчитывается на основе данных производственной системы. Языковая модель формулирует запрос и поясняет результат.</Typography>

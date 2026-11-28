@@ -1,3 +1,5 @@
+from collections import defaultdict
+
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -5,6 +7,8 @@ from backend.app.analytics import ProductionRecord
 from backend.app.models import (
     Area,
     DefectFactHourly,
+    DowntimeEvent,
+    DowntimeReason,
     Machine,
     ProductionFactHourly,
     ProductionLine,
@@ -211,3 +215,236 @@ def load_hourly_trend(
         }
         for row in rows
     ]
+
+
+def _latest_shifts(session: Session, last_shifts: int) -> list[Shift]:
+    newest_first = list(
+        session.scalars(
+            select(Shift)
+            .order_by(Shift.work_date.desc(), Shift.shift_number.desc())
+            .limit(last_shifts)
+        )
+    )
+    return list(reversed(newest_first))
+
+
+def _union_seconds(intervals: list[tuple]) -> float:
+    if not intervals:
+        return 0.0
+    ordered = sorted(intervals, key=lambda interval: interval[0])
+    start, end = ordered[0]
+    total_seconds = 0.0
+    for next_start, next_end in ordered[1:]:
+        if next_start <= end:
+            end = max(end, next_end)
+        else:
+            total_seconds += (end - start).total_seconds()
+            start, end = next_start, next_end
+    return total_seconds + (end - start).total_seconds()
+
+
+def _downtime_for_shifts(
+    session: Session, shifts: list[Shift], area_name: str | None = None
+) -> tuple[list[dict], dict[tuple[int, int], float]]:
+    if not shifts:
+        return [], {}
+
+    statement = (
+        select(
+            DowntimeEvent.id,
+            DowntimeEvent.machine_id,
+            Area.name.label("area"),
+            Machine.code.label("machine_code"),
+            Machine.name.label("machine_name"),
+            DowntimeReason.name.label("reason"),
+            DowntimeEvent.starts_at,
+            DowntimeEvent.ends_at,
+        )
+        .join(Machine, Machine.id == DowntimeEvent.machine_id)
+        .join(ProductionLine, ProductionLine.id == Machine.line_id)
+        .join(Area, Area.id == ProductionLine.area_id)
+        .join(DowntimeReason, DowntimeReason.id == DowntimeEvent.reason_id)
+        .where(
+            DowntimeEvent.starts_at < max(shift.ends_at for shift in shifts),
+            DowntimeEvent.ends_at > min(shift.starts_at for shift in shifts),
+        )
+        .order_by(DowntimeEvent.starts_at)
+    )
+    if area_name:
+        statement = statement.where(Area.name == area_name)
+
+    raw_events = session.execute(statement).all()
+    intervals_by_machine_shift: dict[tuple[int, int], list[tuple]] = defaultdict(list)
+    event_rows = []
+    for shift in shifts:
+        for event in raw_events:
+            clipped_start = max(event.starts_at, shift.starts_at)
+            clipped_end = min(event.ends_at, shift.ends_at)
+            if clipped_start >= clipped_end:
+                continue
+            key = (shift.id, event.machine_id)
+            intervals_by_machine_shift[key].append((clipped_start, clipped_end))
+            event_rows.append(
+                {
+                    "shift_id": shift.id,
+                    "work_date": shift.work_date.isoformat(),
+                    "shift_number": shift.shift_number,
+                    "area": event.area,
+                    "machine_id": event.machine_id,
+                    "machine_code": event.machine_code,
+                    "machine_name": event.machine_name,
+                    "reason": event.reason,
+                    "starts_at": clipped_start,
+                    "ends_at": clipped_end,
+                    "duration_seconds": (clipped_end - clipped_start).total_seconds(),
+                }
+            )
+
+    unique_seconds = {
+        key: _union_seconds(intervals)
+        for key, intervals in intervals_by_machine_shift.items()
+    }
+    return event_rows, unique_seconds
+
+
+def load_downtime_report(
+    session: Session, last_shifts: int, area_name: str | None = None
+) -> dict:
+    shifts = _latest_shifts(session, last_shifts)
+    event_rows, unique_seconds = _downtime_for_shifts(session, shifts, area_name)
+    area_seconds: dict[str, float] = defaultdict(float)
+    machine_area = {}
+    for event in event_rows:
+        machine_area[event["machine_id"]] = event["area"]
+    for (_, machine_id), seconds in unique_seconds.items():
+        area_seconds[machine_area[machine_id]] += seconds
+
+    events = [
+        {
+            **{key: value for key, value in event.items() if key != "shift_id" and key != "duration_seconds"},
+            "duration_minutes": round(event["duration_seconds"] / 60, 1),
+        }
+        for event in event_rows
+    ]
+    return {
+        "period": {
+            "requested_shifts": last_shifts,
+            "included_shifts": len(shifts),
+            "from": shifts[0].work_date.isoformat() if shifts else None,
+            "to": shifts[-1].work_date.isoformat() if shifts else None,
+        },
+        "totals": {
+            "downtime_minutes": round(sum(unique_seconds.values()) / 60, 1),
+            "event_count": len(event_rows),
+        },
+        "areas": [
+            {
+                "area": area,
+                "downtime_minutes": round(seconds / 60, 1),
+                "event_count": sum(event["area"] == area for event in event_rows),
+            }
+            for area, seconds in sorted(area_seconds.items())
+        ],
+        "events": events,
+    }
+
+
+def load_equipment_report(session: Session, last_shifts: int, area_name: str | None = None) -> dict:
+    shifts = _latest_shifts(session, last_shifts)
+    shift_ids = [shift.id for shift in shifts]
+    downtime_rows, downtime_seconds = _downtime_for_shifts(session, shifts, area_name)
+    if not shift_ids:
+        return {
+            "period": {"requested_shifts": last_shifts, "included_shifts": 0, "from": None, "to": None},
+            "equipment": [],
+        }
+
+    planned = (
+        select(
+            ProductionPlanHourly.shift_id.label("shift_id"),
+            ProductionPlanHourly.machine_id.label("machine_id"),
+            func.count(ProductionPlanHourly.id).label("planned_hours"),
+        )
+        .where(ProductionPlanHourly.shift_id.in_(shift_ids))
+        .group_by(ProductionPlanHourly.shift_id, ProductionPlanHourly.machine_id)
+        .subquery("planned_hours_by_machine_shift")
+    )
+    runtime = (
+        select(
+            ProductionFactHourly.shift_id.label("shift_id"),
+            ProductionFactHourly.machine_id.label("machine_id"),
+            func.sum(ProductionFactHourly.runtime_minutes).label("runtime_minutes"),
+        )
+        .where(ProductionFactHourly.shift_id.in_(shift_ids))
+        .group_by(ProductionFactHourly.shift_id, ProductionFactHourly.machine_id)
+        .subquery("runtime_by_machine_shift")
+    )
+    statement = (
+        select(
+            Area.name.label("area"),
+            Machine.id.label("machine_id"),
+            Machine.code.label("machine_code"),
+            Machine.name.label("machine_name"),
+            func.sum(planned.c.planned_hours).label("planned_hours"),
+            func.sum(func.coalesce(runtime.c.runtime_minutes, 0)).label("runtime_minutes"),
+        )
+        .select_from(planned)
+        .join(Machine, Machine.id == planned.c.machine_id)
+        .join(ProductionLine, ProductionLine.id == Machine.line_id)
+        .join(Area, Area.id == ProductionLine.area_id)
+        .outerjoin(
+            runtime,
+            (runtime.c.shift_id == planned.c.shift_id)
+            & (runtime.c.machine_id == planned.c.machine_id),
+        )
+        .group_by(Area.name, Machine.id, Machine.code, Machine.name)
+        .order_by(Area.name, Machine.code)
+    )
+    if area_name:
+        statement = statement.where(Area.name == area_name)
+
+    rows = session.execute(statement).all()
+    available_minutes: dict[tuple[str, str], int] = defaultdict(int)
+    runtime_minutes: dict[tuple[str, str], int] = defaultdict(int)
+    machine_ids: dict[tuple[str, str], int] = {}
+    machine_names: dict[tuple[str, str], str] = {}
+    for row in rows:
+        key = (row.area, row.machine_code)
+        available_minutes[key] += int(row.planned_hours) * 60
+        runtime_minutes[key] += int(row.runtime_minutes)
+        machine_ids[key] = row.machine_id
+        machine_names[key] = row.machine_name
+
+    downtime_by_machine: dict[int, float] = defaultdict(float)
+    for (_, machine_id), seconds in downtime_seconds.items():
+        downtime_by_machine[machine_id] += seconds
+
+    equipment = []
+    for key in sorted(available_minutes):
+        available = available_minutes[key]
+        runtime_value = runtime_minutes[key]
+        downtime = round(downtime_by_machine[machine_ids[key]] / 60, 1)
+        equipment.append(
+            {
+                "area": key[0],
+                "machine_code": key[1],
+                "machine_name": machine_names[key],
+                "available_minutes": available,
+                "runtime_minutes": runtime_value,
+                "downtime_minutes": downtime,
+                "load_percent": round(runtime_value / available * 100, 1) if available else None,
+                "availability_percent": round(max(0, available - downtime) / available * 100, 1)
+                if available
+                else None,
+            }
+        )
+
+    return {
+        "period": {
+            "requested_shifts": last_shifts,
+            "included_shifts": len(shifts),
+            "from": shifts[0].work_date.isoformat(),
+            "to": shifts[-1].work_date.isoformat(),
+        },
+        "equipment": equipment,
+    }

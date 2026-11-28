@@ -5,6 +5,7 @@ backend/app/__init__.py
 backend/app/analytics.py
 backend/app/analytics_repository.py
 backend/app/db.py
+backend/app/llm.py
 backend/app/main.py
 backend/app/models.py
 backend/app/schemas.py

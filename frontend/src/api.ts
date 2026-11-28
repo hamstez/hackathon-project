@@ -45,7 +45,7 @@ export type HourlyTrend = {
 export type ChatReply = {
   answer: string
   intent: {
-    kind: 'overview' | 'hourly_trend' | 'unsupported'
+    kind: 'overview' | 'hourly_trend' | 'downtime' | 'equipment' | 'unsupported'
     last_shifts: number
     area: string | null
     needs_clarification: boolean

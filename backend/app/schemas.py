@@ -57,8 +57,54 @@ class HourlyTrendResponse(ApiModel):
     points: list[HourlyPointResponse]
 
 
+class AreaDowntimeResponse(ApiModel):
+    area: str
+    downtime_minutes: float
+    event_count: int
+
+
+class DowntimeEventResponse(ApiModel):
+    work_date: date
+    shift_number: int
+    area: str
+    machine_code: str
+    machine_name: str
+    reason: str
+    starts_at: datetime
+    ends_at: datetime
+    duration_minutes: float
+
+
+class DowntimeTotalsResponse(ApiModel):
+    downtime_minutes: float
+    event_count: int
+
+
+class DowntimeReportResponse(ApiModel):
+    period: PeriodResponse
+    totals: DowntimeTotalsResponse
+    areas: list[AreaDowntimeResponse]
+    events: list[DowntimeEventResponse]
+
+
+class EquipmentMetricResponse(ApiModel):
+    area: str
+    machine_code: str
+    machine_name: str
+    available_minutes: int
+    runtime_minutes: int
+    downtime_minutes: float
+    load_percent: float | None
+    availability_percent: float | None
+
+
+class EquipmentReportResponse(ApiModel):
+    period: PeriodResponse
+    equipment: list[EquipmentMetricResponse]
+
+
 class AnalyticsIntent(ApiModel):
-    kind: Literal["overview", "hourly_trend", "unsupported"]
+    kind: Literal["overview", "hourly_trend", "downtime", "equipment", "unsupported"]
     last_shifts: int = Field(default=5, ge=1, le=30)
     area: str | None = Field(default=None, min_length=1, max_length=120)
     needs_clarification: bool = False
@@ -72,4 +118,4 @@ class ChatQueryRequest(ApiModel):
 class ChatQueryResponse(ApiModel):
     answer: str
     intent: AnalyticsIntent | None
-    result: OverviewResponse | HourlyTrendResponse | None
+    result: OverviewResponse | HourlyTrendResponse | DowntimeReportResponse | EquipmentReportResponse | None

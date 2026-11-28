@@ -7,12 +7,19 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
 from backend.app.analytics import build_overview
-from backend.app.analytics_repository import load_hourly_trend, load_recent_production_records
+from backend.app.analytics_repository import (
+    load_downtime_report,
+    load_equipment_report,
+    load_hourly_trend,
+    load_recent_production_records,
+)
 from backend.app.db import get_session
 from backend.app.llm import explain_result, parse_analytics_intent
 from backend.app.schemas import (
     ChatQueryRequest,
     ChatQueryResponse,
+    DowntimeReportResponse,
+    EquipmentReportResponse,
     HourlyTrendResponse,
     OverviewResponse,
 )
@@ -59,6 +66,32 @@ def hourly_trend(
     }
 
 
+@app.get(
+    "/api/v1/analytics/downtime",
+    response_model=DowntimeReportResponse,
+    tags=["Аналитика"],
+)
+def downtime_report(
+    last_shifts: int = Query(default=5, ge=1, le=30, description="Число последних смен"),
+    area: str | None = Query(default=None, min_length=1, max_length=120),
+    session: Session = Depends(get_session),
+) -> dict:
+    return load_downtime_report(session, last_shifts, area)
+
+
+@app.get(
+    "/api/v1/analytics/equipment",
+    response_model=EquipmentReportResponse,
+    tags=["Аналитика"],
+)
+def equipment_report(
+    last_shifts: int = Query(default=5, ge=1, le=30, description="Число последних смен"),
+    area: str | None = Query(default=None, min_length=1, max_length=120),
+    session: Session = Depends(get_session),
+) -> dict:
+    return load_equipment_report(session, last_shifts, area)
+
+
 @app.post(
     "/api/v1/chat/query",
     response_model=ChatQueryResponse,
@@ -88,6 +121,10 @@ async def chat_query(
             "area": intent.area,
             "points": load_hourly_trend(session, intent.last_shifts, intent.area),
         }
+    elif intent.kind == "downtime":
+        result = load_downtime_report(session, intent.last_shifts, intent.area)
+    elif intent.kind == "equipment":
+        result = load_equipment_report(session, intent.last_shifts, intent.area)
     else:
         records = load_recent_production_records(session, intent.last_shifts)
         result = build_overview(records, intent.last_shifts, data_source="postgresql")
