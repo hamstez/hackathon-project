@@ -1,0 +1,9 @@
+.git
+.venv
+**/__pycache__
+**/*.py[cod]
+**/.DS_Store
+frontend/node_modules
+frontend/dist
+workshop_bi.egg-info
+sources

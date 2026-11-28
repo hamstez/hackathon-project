@@ -33,7 +33,7 @@ function MetricCard({ label, value, detail, accent }: { label: string; value: st
   return (
     <Card className="metric-card">
       <CardContent sx={{ p: 2.5, '&:last-child': { pb: 2.5 } }}>
-        <Stack direction="row" justifyContent="space-between" alignItems="flex-start">
+        <Stack direction="row" sx={{ justifyContent: 'space-between', alignItems: 'flex-start' }}>
           <Box>
             <Typography variant="body2" color="text.secondary">{label}</Typography>
             <Typography variant="h5" sx={{ mt: 1.2 }}>{value}</Typography>
@@ -112,14 +112,14 @@ function Dashboard() {
       <Box component="main" className="main-area">
         <Box className="topbar">
           <Typography variant="h6">Аналитика производства</Typography>
-          <Typography variant="body2" color={error ? 'error' : 'success.main'}>{error ? 'Нет подключения' : 'Подключено'}</Typography>
+          <Typography variant="body2" sx={{ color: error ? 'error.main' : 'success.main' }}>{error ? 'Нет подключения' : 'Подключено'}</Typography>
         </Box>
 
         <Box className="page-content">
-          <Stack className="page-heading" direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" alignItems={{ xs: 'flex-start', sm: 'center' }} spacing={2}>
+          <Stack className="page-heading" direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'center' } }}>
             <Box><Typography variant="h4">Обзор цеха</Typography><Typography color="text.secondary" sx={{ mt: 0.7 }}>{dateRange} · смена 1</Typography></Box>
             <FormControl size="small" sx={{ minWidth: 170 }}>
-              <Select value={shifts} onChange={(event) => setShifts(Number(event.target.value))} aria-label="Период">
+              <Select<number> value={shifts} onChange={(event) => setShifts(Number(event.target.value))} aria-label="Период">
                 {shiftsOptions.map((value) => <MenuItem key={value} value={value}>Последние {value} смен</MenuItem>)}
               </Select>
             </FormControl>
@@ -137,10 +137,10 @@ function Dashboard() {
             <Box className="content-grid">
               <Card className="panel chart-panel">
                 <CardContent sx={{ p: { xs: 2, md: 3 } }}>
-                  <Stack direction={{ xs: 'column', sm: 'row' }} justifyContent="space-between" spacing={1}>
+                  <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ justifyContent: 'space-between' }}>
                     <Box><Typography variant="h6">Выпуск по часам</Typography><Typography variant="body2" color="text.secondary">План, годная продукция и брак</Typography></Box>
                     <FormControl size="small" sx={{ minWidth: 145 }}>
-                      <Select value={area} onChange={(event) => setArea(event.target.value)} aria-label="Участок">
+                      <Select<string> value={area} onChange={(event) => setArea(event.target.value)} aria-label="Участок">
                         {(overview?.areas ?? []).map((item) => <MenuItem key={item.area} value={item.area}>{item.area}</MenuItem>)}
                       </Select>
                     </FormControl>
@@ -158,7 +158,7 @@ function Dashboard() {
                   <Table size="medium">
                     <TableHead><TableRow><TableCell>Участок</TableCell><TableCell align="right">План, шт.</TableCell><TableCell align="right">Годный выпуск</TableCell><TableCell align="right">Отклонение</TableCell><TableCell align="right">Брак</TableCell><TableCell align="right">Доля брака</TableCell></TableRow></TableHead>
                     <TableBody>{(overview?.areas ?? []).map((item) => <TableRow key={item.area} hover>
-                      <TableCell><Stack direction="row" spacing={1.2} alignItems="center"><span className={`area-indicator ${item.area === overview?.insight?.area ? 'warning' : ''}`} />{item.area}</Stack></TableCell>
+                      <TableCell><Stack direction="row" spacing={1.2} sx={{ alignItems: 'center' }}><span className={`area-indicator ${item.area === overview?.insight?.area ? 'warning' : ''}`} />{item.area}</Stack></TableCell>
                       <TableCell align="right">{number(item.planned_qty)}</TableCell>
                       <TableCell align="right">{number(item.good_qty)}</TableCell>
                       <TableCell align="right"><span className={item.plan_deviation_percent !== null && item.plan_deviation_percent < 0 ? 'negative-value' : 'positive-value'}>{percent(item.plan_deviation_percent)}</span></TableCell>
@@ -172,12 +172,30 @@ function Dashboard() {
 
             <Card id="assistant" className="panel assistant-panel">
               <CardContent sx={{ p: { xs: 2, md: 3 } }}>
-                <Stack direction="row" spacing={1.5} alignItems="center" sx={{ mb: 2 }}>
+                <Stack direction="row" spacing={1.5} sx={{ mb: 2, alignItems: 'center' }}>
                   <Avatar sx={{ bgcolor: '#e6f1ef', color: '#247b70', width: 40, height: 40 }}>✦</Avatar>
                   <Box><Typography variant="h6">Спросите данные</Typography><Typography variant="body2" color="text.secondary">Ассистент анализирует показатели выбранного периода</Typography></Box>
                 </Stack>
                 <Box component="form" onSubmit={submitQuestion} className="assistant-form">
-                  <TextField fullWidth value={question} onChange={(event) => setQuestion(event.target.value)} placeholder="Например: где сильнее отставание от плана за последние 5 смен?" size="medium" inputProps={{ maxLength: 1000 }} InputProps={{ endAdornment: <InputAdornment position="end"><Button type="submit" variant="contained" disabled={chatLoading || !question.trim()}>{chatLoading ? <CircularProgress size={20} color="inherit" /> : 'Спросить'}</Button></InputAdornment> }} />
+                  <TextField
+                    fullWidth
+                    value={question}
+                    onChange={(event) => setQuestion(event.target.value)}
+                    placeholder="Например: где сильнее отставание от плана за последние 5 смен?"
+                    size="medium"
+                    slotProps={{
+                      htmlInput: { maxLength: 1000 },
+                      input: {
+                        endAdornment: (
+                          <InputAdornment position="end">
+                            <Button type="submit" variant="contained" disabled={chatLoading || !question.trim()}>
+                              {chatLoading ? <CircularProgress size={20} color="inherit" /> : 'Спросить'}
+                            </Button>
+                          </InputAdornment>
+                        ),
+                      },
+                    }}
+                  />
                 </Box>
                 {chatError && <Alert severity="error" sx={{ mt: 2 }}>{chatError}</Alert>}
                 {chatReply && <Paper variant="outlined" className="answer-card"><Typography variant="body1">{chatReply.answer}</Typography>{chatReply.intent && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>Запрос: {chatReply.intent.kind === 'hourly_trend' ? 'почасовая динамика' : 'сводка'} · {chatReply.intent.last_shifts} смен{chatReply.intent.area ? ` · ${chatReply.intent.area}` : ''}</Typography>}</Paper>}
