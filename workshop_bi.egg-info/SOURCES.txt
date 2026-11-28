@@ -1,0 +1,17 @@
+README.md
+pyproject.toml
+backend/__init__.py
+backend/app/__init__.py
+backend/app/analytics.py
+backend/app/analytics_repository.py
+backend/app/db.py
+backend/app/main.py
+backend/app/models.py
+backend/app/schemas.py
+backend/app/seed.py
+workshop_bi.egg-info/PKG-INFO
+workshop_bi.egg-info/SOURCES.txt
+workshop_bi.egg-info/dependency_links.txt
+workshop_bi.egg-info/entry_points.txt
+workshop_bi.egg-info/requires.txt
+workshop_bi.egg-info/top_level.txt
