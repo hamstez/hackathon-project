@@ -109,10 +109,10 @@ function Dashboard() {
 
   useEffect(() => {
     let active = true
-    api.downtime(shifts, minDowntime).then((data) => active && setDowntime(data)).catch(() => active && setDowntime(null))
-    api.equipment(shifts).then((data) => active && setEquipment(data)).catch(() => active && setEquipment(null))
+    api.downtime(shifts, minDowntime, shiftType).then((data) => active && setDowntime(data)).catch(() => active && setDowntime(null))
+    api.equipment(shifts, shiftType).then((data) => active && setEquipment(data)).catch(() => active && setEquipment(null))
     return () => { active = false }
-  }, [shifts, minDowntime])
+  }, [shifts, minDowntime, shiftType])
 
   useEffect(() => {
     if (!area) return
@@ -180,7 +180,7 @@ function Dashboard() {
           </Stack>
 
           {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-          {shiftType && <Typography variant="caption" color="text.secondary">Фильтр типа смены применяется к сводке и таблицам выпуска.</Typography>}
+          {shiftType && <Typography variant="caption" color="text.secondary">Тип смены применяется к сводке, простоям и оборудованию.</Typography>}
           {loading && !overview ? <Box className="loading-box"><CircularProgress size={28} /></Box> : <>
             <Box className="metric-grid">
               <MetricCard label="Плановый выпуск" value={number(totals?.planned_qty ?? 0)} detail="изделий за период" accent="#91a0b5" />

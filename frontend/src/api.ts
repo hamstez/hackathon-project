@@ -133,8 +133,8 @@ export const api = {
     if (area) query.set('area', area)
     return request<HourlyTrend>(`/api/v1/analytics/hourly-trend?${query}`)
   },
-  downtime: (shifts: number, minMinutes = 0) => request<DowntimeReport>(`/api/v1/analytics/downtime?last_shifts=${shifts}&min_minutes=${minMinutes}`),
-  equipment: (shifts: number) => request<EquipmentReport>(`/api/v1/analytics/equipment?last_shifts=${shifts}`),
+  downtime: (shifts: number, minMinutes = 0, shiftType = '') => request<DowntimeReport>(`/api/v1/analytics/downtime?last_shifts=${shifts}&min_minutes=${minMinutes}${shiftType ? `&shift_type=${shiftType}` : ''}`),
+  equipment: (shifts: number, shiftType = '') => request<EquipmentReport>(`/api/v1/analytics/equipment?last_shifts=${shifts}${shiftType ? `&shift_type=${shiftType}` : ''}`),
   diagnostics: (shifts: number) => request<Diagnostics>(`/api/v1/analytics/diagnostics?last_shifts=${shifts}`),
   comparison: (shifts: number) => request<Comparison>(`/api/v1/analytics/comparison?last_shifts=${shifts}`),
   ask: (message: string, previousIntent: ChatReply['intent'] = null) =>

@@ -93,9 +93,10 @@ def downtime_report(
     last_shifts: int = Query(default=5, ge=1, le=30, description="Число последних смен"),
     area: str | None = Query(default=None, min_length=1, max_length=120),
     min_minutes: float = Query(default=0, ge=0),
+    shift_type: Literal["day", "night"] | None = Query(default=None),
     session: Session = Depends(get_session),
 ) -> dict:
-    report = load_downtime_report(session, last_shifts, area)
+    report = load_downtime_report(session, last_shifts, area, shift_type)
     if min_minutes:
         report["events"] = [event for event in report["events"] if event["duration_minutes"] > min_minutes]
     return report
@@ -109,18 +110,20 @@ def downtime_report(
 def equipment_report(
     last_shifts: int = Query(default=5, ge=1, le=30, description="Число последних смен"),
     area: str | None = Query(default=None, min_length=1, max_length=120),
+    shift_type: Literal["day", "night"] | None = Query(default=None),
     session: Session = Depends(get_session),
 ) -> dict:
-    return load_equipment_report(session, last_shifts, area)
+    return load_equipment_report(session, last_shifts, area, shift_type)
 
 
 @app.get("/api/v1/analytics/machine-defects", response_model=MachineDefectRanking, tags=["Аналитика"])
 def machine_defects(
     last_shifts: int = Query(default=5, ge=1, le=30),
     area: str | None = Query(default=None, min_length=1, max_length=120),
+    shift_type: Literal["day", "night"] | None = Query(default=None),
     session: Session = Depends(get_session),
 ) -> dict:
-    return load_machine_defect_ranking(session, last_shifts, area)
+    return load_machine_defect_ranking(session, last_shifts, area, shift_type)
 
 
 @app.get("/api/v1/analytics/week-comparison", response_model=WeekComparison, tags=["Аналитика"])
@@ -170,6 +173,8 @@ async def chat_query(
             "result": None,
         }
 
+    if intent.shift_type and intent.kind not in ("overview", "downtime", "equipment", "machine_defects"):
+        return {"answer": "Для этого отчёта фильтр типа смены пока недоступен.", "intent": intent, "result": None}
     if intent.kind == "diagnostics":
         result = {"diagnostics": load_diagnostics(session, intent.last_shifts)}
         if intent.area:
@@ -177,7 +182,7 @@ async def chat_query(
     elif intent.kind == "week_comparison":
         result = load_week_comparison(session)
     elif intent.kind == "machine_defects":
-        result = load_machine_defect_ranking(session, intent.last_shifts, intent.area)
+        result = load_machine_defect_ranking(session, intent.last_shifts, intent.area, intent.shift_type)
     elif intent.kind == "comparison":
         result = compare_periods(load_recent_production_records(session, intent.last_shifts * 2), intent.last_shifts)
     elif intent.kind == "hourly_trend":
@@ -187,14 +192,14 @@ async def chat_query(
             "points": load_hourly_trend(session, intent.last_shifts, intent.area),
         }
     elif intent.kind == "downtime":
-        result = load_downtime_report(session, intent.last_shifts, intent.area)
+        result = load_downtime_report(session, intent.last_shifts, intent.area, intent.shift_type)
         if intent.min_downtime_minutes:
             result["events"] = [
                 event for event in result["events"]
                 if event["duration_minutes"] > intent.min_downtime_minutes
             ]
     elif intent.kind == "equipment":
-        result = load_equipment_report(session, intent.last_shifts, intent.area)
+        result = load_equipment_report(session, intent.last_shifts, intent.area, intent.shift_type)
     else:
         records = load_recent_production_records(session, intent.last_shifts, shift_type=intent.shift_type)
         if intent.area:
