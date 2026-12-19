@@ -3,7 +3,7 @@ from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.staticfiles import StaticFiles
-from sqlalchemy import text
+from sqlalchemy import select, text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -17,6 +17,7 @@ from backend.app.analytics_repository import (
     load_recent_production_records,
 )
 from backend.app.db import get_session
+from backend.app.models import Area
 from backend.app.llm import explain_result, parse_analytics_intent
 from backend.app.schemas import (
     ChatQueryRequest,
@@ -141,6 +142,20 @@ async def chat_query(
             "intent": intent,
             "result": None,
         }
+    if intent.area:
+        def normalize_area(value: str) -> str:
+            return " ".join(value.casefold().strip().replace("участка ", "участок ").replace("участке ", "участок ").split()).translate(
+                str.maketrans({"а": "a", "в": "b", "с": "c"})
+            )
+
+        names = list(session.scalars(select(Area.name)))
+        requested = normalize_area(intent.area)
+        matches = [name for name in names if normalize_area(name) == requested
+                   or normalize_area(name).removeprefix("участок ") == requested]
+        if len(matches) != 1:
+            return {"answer": "Уточните участок. Доступные участки: " + ", ".join(names),
+                    "intent": intent, "result": None}
+        intent.area = matches[0]
     if intent.kind == "unsupported":
         return {
             "answer": "Пока я отвечаю только на вопросы о выпуске, плане и браке в цехе.",
