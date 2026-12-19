@@ -19,6 +19,7 @@ export type Overview = {
   totals: Metrics
   areas: AreaMetric[]
   shift_areas: (AreaMetric & { shift: number; work_date: string })[]
+  recommendations: { area: string; metric: 'plan_deviation_percent' | 'defect_rate_percent'; value: number; action: string }[]
   insight: {
     type: string
     area: string

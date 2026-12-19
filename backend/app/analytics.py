@@ -79,7 +79,29 @@ def build_overview(
         default=None,
     )
 
+    recommendations = []
+    if weakest_area and weakest_area["plan_deviation_percent"] < 0:
+        recommendations.append({
+            "area": weakest_area["area"],
+            "metric": "plan_deviation_percent",
+            "value": weakest_area["plan_deviation_percent"],
+            "action": "Сопоставьте отставание с журналом простоев и проверьте загрузку оборудования.",
+        })
+    highest_defects = max(
+        (area for area in areas if area["defect_rate_percent"] is not None),
+        key=lambda area: area["defect_rate_percent"],
+        default=None,
+    )
+    if highest_defects and highest_defects["defect_rate_percent"] > 0:
+        recommendations.append({
+            "area": highest_defects["area"],
+            "metric": "defect_rate_percent",
+            "value": highest_defects["defect_rate_percent"],
+            "action": "Проверьте причины брака и настройки станков на участке.",
+        })
+
     return {
+        "recommendations": recommendations,
         "period": {
             "requested_shifts": last_shifts,
             "included_shifts": len(selected_shifts),

@@ -38,11 +38,19 @@ class InsightResponse(ApiModel):
     plan_deviation_percent: float
 
 
+class RecommendationResponse(ApiModel):
+    area: str
+    metric: Literal["plan_deviation_percent", "defect_rate_percent"]
+    value: float
+    action: str
+
+
 class OverviewResponse(ApiModel):
     period: PeriodResponse
     totals: TotalsResponse
     areas: list[AreaMetricResponse]
     shift_areas: list[ShiftAreaResponse] = Field(default_factory=list)
+    recommendations: list[RecommendationResponse] = Field(default_factory=list)
     insight: InsightResponse | None
     data_source: Literal["demo", "postgresql"]
 

@@ -51,6 +51,7 @@ function Dashboard() {
   const [area, setArea] = useState('')
   const [overview, setOverview] = useState<Overview | null>(null)
   const [points, setPoints] = useState<HourlyPoint[]>([])
+  const [chartEvents, setChartEvents] = useState<DowntimeReport['events']>([])
   const [minDowntime, setMinDowntime] = useState(0)
   const [downtime, setDowntime] = useState<DowntimeReport | null>(null)
   const [equipment, setEquipment] = useState<EquipmentReport | null>(null)
@@ -85,6 +86,13 @@ function Dashboard() {
     setComparisonError('')
     api.comparison(shifts).then((data) => active && setComparison(data))
       .catch((reason: Error) => active && setComparisonError(reason.message))
+    return () => { active = false }
+  }, [shifts])
+
+  useEffect(() => {
+    let active = true
+    api.downtime(shifts).then((data) => active && setChartEvents(data.events))
+      .catch(() => active && setChartEvents([]))
     return () => { active = false }
   }, [shifts])
 
@@ -159,19 +167,34 @@ function Dashboard() {
               <MetricCard label="Доля брака" value={percent(totals?.defect_rate_percent ?? null)} detail={`${number(totals?.defect_qty ?? 0)} изделий с браком`} accent="#d58b55" />
             </Box>
 
-            {overview?.insight && <Alert severity="warning" sx={{ mb: 2 }}>{overview.insight.area}: минимальное отклонение от плана {percent(insightDeviation)}.</Alert>}
+            {overview?.insight && insightDeviation < 0 && <Alert severity="warning" sx={{ mb: 2 }}>{overview.insight.area}: минимальное отклонение от плана {percent(insightDeviation)}.</Alert>}
+            {!!overview?.recommendations?.length && (
+              <Card className="panel table-panel">
+                <CardContent>
+                  <Typography variant="h6">Рекомендации</Typography>
+                  {overview.recommendations.map((item) => (
+                    <Box key={item.metric} sx={{ mt: 1.5 }}>
+                      <Typography variant="body2" sx={{ fontWeight: 600 }}>
+                        {item.area} · {item.metric === 'plan_deviation_percent' ? 'Отклонение от плана' : 'Доля брака'} {percent(item.value)}
+                      </Typography>
+                      <Typography variant="body2" color="text.secondary">{item.action}</Typography>
+                    </Box>
+                  ))}
+                </CardContent>
+              </Card>
+            )}
             <Box className="content-grid">
               <Card className="panel chart-panel">
                 <CardContent sx={{ p: { xs: 2, md: 3 } }}>
                   <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ justifyContent: 'space-between' }}>
-                    <Box><Typography variant="h6">Выпуск по часам</Typography><Typography variant="body2" color="text.secondary">План, годная продукция и брак</Typography></Box>
+                    <Box><Typography variant="h6">Выпуск по часам</Typography><Typography variant="body2" color="text.secondary">План, годная продукция и брак. Оранжевая отметка — начало простоя.</Typography></Box>
                     <FormControl size="small" sx={{ minWidth: 145 }}>
                       <Select<string> value={area} onChange={(event) => setArea(event.target.value)} aria-label="Участок">
                         {(overview?.areas ?? []).map((item) => <MenuItem key={item.area} value={item.area}>{item.area}</MenuItem>)}
                       </Select>
                     </FormControl>
                   </Stack>
-                  {points.length ? <TrendChart points={points} /> : <Box className="empty-chart">Для выбранного периода пока нет почасовых записей.</Box>}
+                  {points.length ? <TrendChart points={points} events={chartEvents} /> : <Box className="empty-chart">Для выбранного периода пока нет почасовых записей.</Box>}
                 </CardContent>
               </Card>
 
