@@ -181,8 +181,8 @@ async def chat_query(
 
     if intent.shift_type and intent.kind not in ("overview", "hourly_trend", "downtime", "equipment", "machine_defects", "diagnostics", "comparison"):
         return {"answer": "Для этого отчёта фильтр типа смены пока недоступен.", "intent": intent, "result": None}
-    if (intent.line or intent.machine) and intent.kind not in ("overview", "hourly_trend"):
-        return {"answer": "Фильтр линии и станка пока доступен для сводки и почасового выпуска.", "intent": intent, "result": None}
+    if (intent.line or intent.machine) and intent.kind not in ("overview", "hourly_trend", "downtime", "equipment", "machine_defects", "comparison"):
+        return {"answer": "Для этого отчёта уточните участок без линии и станка.", "intent": intent, "result": None}
     if intent.kind == "diagnostics":
         result = {"diagnostics": load_diagnostics(session, intent.last_shifts, intent.shift_type)}
         if intent.area:
@@ -190,9 +190,9 @@ async def chat_query(
     elif intent.kind == "week_comparison":
         result = load_week_comparison(session)
     elif intent.kind == "machine_defects":
-        result = load_machine_defect_ranking(session, intent.last_shifts, intent.area, intent.shift_type)
+        result = load_machine_defect_ranking(session, intent.last_shifts, intent.area, intent.shift_type, intent.line, intent.machine)
     elif intent.kind == "comparison":
-        result = compare_periods(load_recent_production_records(session, intent.last_shifts * 2, shift_type=intent.shift_type), intent.last_shifts)
+        result = compare_periods(load_recent_production_records(session, intent.last_shifts * 2, shift_type=intent.shift_type, line_name=intent.line, machine_code=intent.machine), intent.last_shifts)
     elif intent.kind == "hourly_trend":
         result = {
             "last_shifts": intent.last_shifts,
@@ -200,14 +200,14 @@ async def chat_query(
             "points": load_hourly_trend(session, intent.last_shifts, intent.area, intent.shift_type, intent.line, intent.machine),
         }
     elif intent.kind == "downtime":
-        result = load_downtime_report(session, intent.last_shifts, intent.area, intent.shift_type)
+        result = load_downtime_report(session, intent.last_shifts, intent.area, intent.shift_type, intent.line, intent.machine)
         if intent.min_downtime_minutes:
             result["events"] = [
                 event for event in result["events"]
                 if event["duration_minutes"] > intent.min_downtime_minutes
             ]
     elif intent.kind == "equipment":
-        result = load_equipment_report(session, intent.last_shifts, intent.area, intent.shift_type)
+        result = load_equipment_report(session, intent.last_shifts, intent.area, intent.shift_type, intent.line, intent.machine)
     else:
         records = load_recent_production_records(session, intent.last_shifts, shift_type=intent.shift_type, line_name=intent.line, machine_code=intent.machine)
         if intent.area:
