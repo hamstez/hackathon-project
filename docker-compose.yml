@@ -22,7 +22,7 @@ services:
     environment:
       DATABASE_URL: postgresql+psycopg://bi_user:bi_password@db:5432/workshop_bi
       OLLAMA_BASE_URL: http://host.docker.internal:11434
-      OLLAMA_MODEL: qwen2.5:7b
+      OLLAMA_MODEL: qwen3.5:9b
     depends_on:
       db:
         condition: service_healthy

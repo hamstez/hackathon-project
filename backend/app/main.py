@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.analytics import build_overview, compare_periods
 from backend.app.analytics_repository import (
+    load_orders,
     load_downtime_report,
     load_equipment_report,
     load_hourly_trend,
@@ -21,6 +22,7 @@ from backend.app.db import get_session
 from backend.app.models import Area
 from backend.app.llm import explain_result, parse_analytics_intent
 from backend.app.schemas import (
+    OrdersResponse,
     ChatQueryRequest,
     ChatQueryResponse,
     ComparisonResponse,
@@ -161,6 +163,15 @@ def diagnostics(
     return {"diagnostics": load_diagnostics(session, last_shifts, shift_type, line, machine)}
 
 
+@app.get("/api/v1/analytics/orders", response_model=OrdersResponse, tags=["Аналитика"])
+def orders(last_shifts: int = Query(default=5, ge=1, le=30),
+           status: Literal["active", "completed", "cancelled"] | None = None,
+           shift_type: Literal["day", "night"] | None = None,
+           line: str | None = None, machine: str | None = None,
+           session: Session = Depends(get_session)) -> dict:
+    return {"orders": load_orders(session, last_shifts, status, shift_type, line, machine)}
+
+
 @app.post(
     "/api/v1/chat/query",
     response_model=ChatQueryResponse,
@@ -200,7 +211,9 @@ async def chat_query(
 
     if intent.shift_type and intent.kind not in ("overview", "hourly_trend", "downtime", "equipment", "machine_defects", "diagnostics", "comparison", "week_comparison"):
         return {"answer": "Для этого отчёта фильтр типа смены пока недоступен.", "intent": intent, "result": None}
-    if intent.kind == "diagnostics":
+    if intent.kind == "orders":
+        result = {"orders": load_orders(session, intent.last_shifts, intent.order_status, intent.shift_type, intent.line, intent.machine)}
+    elif intent.kind == "diagnostics":
         result = {"diagnostics": load_diagnostics(session, intent.last_shifts, intent.shift_type, intent.line, intent.machine)}
         if intent.area:
             result["diagnostics"] = [row for row in result["diagnostics"] if row["area"] == intent.area]

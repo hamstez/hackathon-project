@@ -180,8 +180,19 @@ class DiagnosticsResponse(ApiModel):
     diagnostics: list[AreaDiagnostic]
 
 
+class OrderMetric(ApiModel):
+    order_number: str
+    status: str
+    good_qty: int
+
+
+class OrdersResponse(ApiModel):
+    orders: list[OrderMetric]
+
+
 class AnalyticsIntent(ApiModel):
-    kind: Literal["overview", "hourly_trend", "downtime", "equipment", "comparison", "machine_defects", "week_comparison", "diagnostics", "unsupported"]
+    kind: Literal["overview", "hourly_trend", "downtime", "equipment", "comparison", "machine_defects", "week_comparison", "diagnostics", "orders", "unsupported"]
+    order_status: str | None = Field(default=None, max_length=30)
     last_shifts: int = Field(default=5, ge=1, le=30)
     area: str | None = Field(default=None, min_length=1, max_length=120)
     line: str | None = Field(default=None, min_length=1, max_length=120)
@@ -200,4 +211,4 @@ class ChatQueryRequest(ApiModel):
 class ChatQueryResponse(ApiModel):
     answer: str
     intent: AnalyticsIntent | None
-    result: OverviewResponse | HourlyTrendResponse | DowntimeReportResponse | EquipmentReportResponse | ComparisonResponse | MachineDefectRanking | WeekComparison | DiagnosticsResponse | None
+    result: OrdersResponse | OverviewResponse | HourlyTrendResponse | DowntimeReportResponse | EquipmentReportResponse | ComparisonResponse | MachineDefectRanking | WeekComparison | DiagnosticsResponse | None

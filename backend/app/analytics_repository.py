@@ -608,3 +608,26 @@ def load_diagnostics(session: Session, last_shifts: int, shift_type: str | None 
                         "action": "Проверьте события простоя за этот период." if ranked
                         else "Проверьте журнал производства: зарегистрированных простоев нет."})
     return sorted(results, key=lambda row: row["plan_deviation_percent"])
+
+
+def load_orders(session: Session, last_shifts: int, status: str | None = None,
+                shift_type: str | None = None, line_name: str | None = None,
+                machine_code: str | None = None) -> list[dict]:
+    from backend.app.models import Order
+    ids = [shift.id for shift in _latest_shifts(session, last_shifts, shift_type)]
+    statement = (
+        select(Order.order_number, Order.status, func.sum(ProductionFactHourly.good_qty))
+        .join(ProductionFactHourly, ProductionFactHourly.order_id == Order.id)
+        .join(Machine, Machine.id == ProductionFactHourly.machine_id)
+        .join(ProductionLine, ProductionLine.id == Machine.line_id)
+        .where(ProductionFactHourly.shift_id.in_(ids))
+        .group_by(Order.order_number, Order.status).order_by(Order.order_number)
+    )
+    if status:
+        statement = statement.where(Order.status == status)
+    if line_name:
+        statement = statement.where(ProductionLine.name == line_name)
+    if machine_code:
+        statement = statement.where(Machine.code == machine_code)
+    return [{"order_number": row[0], "status": row[1], "good_qty": int(row[2])}
+            for row in session.execute(statement)]
