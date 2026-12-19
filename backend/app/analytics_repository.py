@@ -231,15 +231,20 @@ def load_hourly_trend(
     ]
 
 
-def _latest_shifts(session: Session, last_shifts: int) -> list[Shift]:
-    newest_first = list(
-        session.scalars(
-            select(Shift)
-            .order_by(Shift.work_date.desc(), Shift.shift_number.desc())
-            .limit(last_shifts)
-        )
-    )
-    return list(reversed(newest_first))
+def _latest_shifts(session: Session, last_shifts: int, shift_type: str | None = None) -> list[Shift]:
+    statement = select(Shift).order_by(Shift.work_date.desc(), Shift.shift_number.desc())
+    if not shift_type:
+        return list(reversed(list(session.scalars(statement.limit(last_shifts)))))
+    from zoneinfo import ZoneInfo
+    zone = ZoneInfo("Europe/Moscow")
+    selected = []
+    for shift in session.scalars(statement):
+        hour = shift.starts_at.astimezone(zone).hour
+        if (hour >= 22 or hour < 6) == (shift_type == "night"):
+            selected.append(shift)
+            if len(selected) == last_shifts:
+                break
+    return list(reversed(selected))
 
 
 def _union_seconds(intervals: list[tuple]) -> float:
@@ -324,9 +329,9 @@ def _downtime_for_shifts(
 
 
 def load_downtime_report(
-    session: Session, last_shifts: int, area_name: str | None = None
+    session: Session, last_shifts: int, area_name: str | None = None, shift_type: str | None = None
 ) -> dict:
-    shifts = _latest_shifts(session, last_shifts)
+    shifts = _latest_shifts(session, last_shifts, shift_type)
     event_rows, unique_seconds = _downtime_for_shifts(session, shifts, area_name)
     area_seconds: dict[str, float] = defaultdict(float)
     machine_area = {}
@@ -365,8 +370,8 @@ def load_downtime_report(
     }
 
 
-def load_equipment_report(session: Session, last_shifts: int, area_name: str | None = None) -> dict:
-    shifts = _latest_shifts(session, last_shifts)
+def load_equipment_report(session: Session, last_shifts: int, area_name: str | None = None, shift_type: str | None = None) -> dict:
+    shifts = _latest_shifts(session, last_shifts, shift_type)
     shift_ids = [shift.id for shift in shifts]
     downtime_rows, downtime_seconds = _downtime_for_shifts(session, shifts, area_name)
     if not shift_ids:
@@ -470,8 +475,8 @@ def load_equipment_report(session: Session, last_shifts: int, area_name: str | N
     }
 
 
-def load_machine_defect_ranking(session: Session, last_shifts: int, area_name: str | None = None) -> dict:
-    shifts = _latest_shifts(session, last_shifts)
+def load_machine_defect_ranking(session: Session, last_shifts: int, area_name: str | None = None, shift_type: str | None = None) -> dict:
+    shifts = _latest_shifts(session, last_shifts, shift_type)
     shift_ids = [shift.id for shift in shifts]
     facts = (
         select(ProductionFactHourly.machine_id.label("machine_id"),
