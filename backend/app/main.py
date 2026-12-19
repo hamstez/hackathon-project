@@ -141,8 +141,13 @@ def machine_defects(
 
 
 @app.get("/api/v1/analytics/week-comparison", response_model=WeekComparison, tags=["Аналитика"])
-def week_comparison(session: Session = Depends(get_session)) -> dict:
-    return load_week_comparison(session)
+def week_comparison(
+    shift_type: Literal["day", "night"] | None = Query(default=None),
+    line: str | None = Query(default=None),
+    machine: str | None = Query(default=None),
+    session: Session = Depends(get_session),
+) -> dict:
+    return load_week_comparison(session, shift_type, line, machine)
 
 
 @app.get("/api/v1/analytics/diagnostics", response_model=DiagnosticsResponse, tags=["Аналитика"])
@@ -193,16 +198,14 @@ async def chat_query(
             "result": None,
         }
 
-    if intent.shift_type and intent.kind not in ("overview", "hourly_trend", "downtime", "equipment", "machine_defects", "diagnostics", "comparison"):
+    if intent.shift_type and intent.kind not in ("overview", "hourly_trend", "downtime", "equipment", "machine_defects", "diagnostics", "comparison", "week_comparison"):
         return {"answer": "Для этого отчёта фильтр типа смены пока недоступен.", "intent": intent, "result": None}
-    if (intent.line or intent.machine) and intent.kind == "week_comparison":
-        return {"answer": "Для сравнения недель фильтр линии и станка пока недоступен.", "intent": intent, "result": None}
     if intent.kind == "diagnostics":
         result = {"diagnostics": load_diagnostics(session, intent.last_shifts, intent.shift_type, intent.line, intent.machine)}
         if intent.area:
             result["diagnostics"] = [row for row in result["diagnostics"] if row["area"] == intent.area]
     elif intent.kind == "week_comparison":
-        result = load_week_comparison(session)
+        result = load_week_comparison(session, intent.shift_type, intent.line, intent.machine)
     elif intent.kind == "machine_defects":
         result = load_machine_defect_ranking(session, intent.last_shifts, intent.area, intent.shift_type, intent.line, intent.machine)
     elif intent.kind == "comparison":

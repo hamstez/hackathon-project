@@ -527,7 +527,7 @@ def load_machine_defect_ranking(session: Session, last_shifts: int, area_name: s
     return {"requested_shifts": last_shifts, "machines": rows[:3]}
 
 
-def load_week_comparison(session: Session) -> dict:
+def load_week_comparison(session: Session, shift_type: str | None = None, line_name: str | None = None, machine_code: str | None = None) -> dict:
     from datetime import timedelta
     latest = session.scalar(select(func.max(Shift.work_date)))
     if latest is None:
@@ -537,12 +537,17 @@ def load_week_comparison(session: Session) -> dict:
     shifts = list(session.scalars(
         select(Shift).where(Shift.work_date >= previous_monday, Shift.work_date <= latest)
     ))
+    if shift_type:
+        from zoneinfo import ZoneInfo
+        zone = ZoneInfo("Europe/Moscow")
+        shifts = [shift for shift in shifts if
+                  (shift.starts_at.astimezone(zone).hour >= 22 or shift.starts_at.astimezone(zone).hour < 6) == (shift_type == "night")]
     current_ids = [shift.id for shift in shifts if shift.work_date >= monday]
     previous_ids = [shift.id for shift in shifts if shift.work_date < monday]
 
     def summarize(ids: list[int], start, end) -> dict:
         from backend.app.analytics import build_overview
-        records = load_recent_production_records(session, len(ids), shift_ids=ids)
+        records = load_recent_production_records(session, len(ids), shift_ids=ids, line_name=line_name, machine_code=machine_code)
         totals = build_overview(records, max(1, len(ids)))["totals"]
         return {"from": start.isoformat(), "to": end.isoformat(),
                 "included_shifts": len(ids), "totals": totals}
