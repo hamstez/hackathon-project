@@ -560,12 +560,12 @@ def load_week_comparison(session: Session) -> dict:
     return {"current": current, "previous": previous, "changes": changes}
 
 
-def load_diagnostics(session: Session, last_shifts: int, shift_type: str | None = None) -> list[dict]:
+def load_diagnostics(session: Session, last_shifts: int, shift_type: str | None = None, line_name: str | None = None, machine_code: str | None = None) -> list[dict]:
     from backend.app.analytics import build_overview
-    overview = build_overview(load_recent_production_records(session, last_shifts, shift_type=shift_type), last_shifts)
-    downtime = load_downtime_report(session, last_shifts, shift_type=shift_type)
+    overview = build_overview(load_recent_production_records(session, last_shifts, shift_type=shift_type, line_name=line_name, machine_code=machine_code), last_shifts)
+    downtime = load_downtime_report(session, last_shifts, shift_type=shift_type, line_name=line_name, machine_code=machine_code)
     shift_ids = [shift.id for shift in _latest_shifts(session, last_shifts, shift_type)]
-    defect_rows = session.execute(
+    defect_statement = (
         select(Area.name.label("area"), DefectReason.name.label("reason"),
                func.sum(DefectFactHourly.defect_qty).label("quantity"))
         .select_from(DefectFactHourly)
@@ -576,7 +576,12 @@ def load_diagnostics(session: Session, last_shifts: int, shift_type: str | None 
         .where(DefectFactHourly.shift_id.in_(shift_ids))
         .group_by(Area.name, DefectReason.name)
         .order_by(func.sum(DefectFactHourly.defect_qty).desc())
-    ).all()
+    )
+    if line_name:
+        defect_statement = defect_statement.where(ProductionLine.name == line_name)
+    if machine_code:
+        defect_statement = defect_statement.where(Machine.code == machine_code)
+    defect_rows = session.execute(defect_statement).all()
     defects_by_area = defaultdict(list)
     for row in defect_rows:
         if row.quantity:

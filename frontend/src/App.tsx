@@ -71,7 +71,7 @@ function Dashboard() {
 
   useEffect(() => {
     let active = true
-    api.diagnostics(shifts, shiftType).then((data) => active && setDiagnostics(data))
+    api.diagnostics(shifts, shiftType, reportLine, reportMachine).then((data) => active && setDiagnostics(data))
       .catch(() => active && setDiagnostics(null))
     return () => { active = false }
   }, [shifts, shiftType, reportLine, reportMachine])
@@ -84,28 +84,28 @@ function Dashboard() {
       .then((data) => {
         if (!active) return
         setOverview(data)
-        setArea((current) => current || data.areas[0]?.area || '')
+        setArea((current) => data.areas.some((item) => item.area === current) ? current : data.areas[0]?.area || '')
       })
       .catch((reason: Error) => active && setError(reason.message))
       .finally(() => active && setLoading(false))
     return () => { active = false }
-  }, [shifts, shiftType])
+  }, [shifts, shiftType, reportLine, reportMachine])
 
   useEffect(() => {
     let active = true
     setComparison(null)
     setComparisonError('')
-    api.comparison(shifts, shiftType).then((data) => active && setComparison(data))
+    api.comparison(shifts, shiftType, reportLine, reportMachine).then((data) => active && setComparison(data))
       .catch((reason: Error) => active && setComparisonError(reason.message))
     return () => { active = false }
-  }, [shifts, shiftType])
+  }, [shifts, shiftType, reportLine, reportMachine])
 
   useEffect(() => {
     let active = true
     api.downtime(shifts, 0, shiftType).then((data) => active && setChartEvents(data.events))
       .catch(() => active && setChartEvents([]))
     return () => { active = false }
-  }, [shifts, shiftType])
+  }, [shifts, shiftType, reportLine, reportMachine])
 
   useEffect(() => {
     let active = true

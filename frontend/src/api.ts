@@ -134,7 +134,7 @@ function scopeQuery(line = '', machine = ''): string {
 }
 
 export const api = {
-  overview: (shifts: number, shiftType = '', line = '', machine = '') => request<Overview>(`/api/v1/analytics/overview?last_shifts=${shifts}${shiftType ? `&shift_type=${shiftType}` : ''}${scopeQuery(line, machine)}`),
+  overview: (shifts: number, shiftType = '', line = '', machine = '') => request<Overview>(`/api/v1/analytics/overview?last_shifts=${shifts}${shiftType ? `&shift_type=${shiftType}` : ''}${scopeQuery(line, machine)}${scopeQuery(line, machine)}`),
   trend: (shifts: number, area: string, shiftType = '', line = '', machine = '') => {
     const query = new URLSearchParams({ last_shifts: String(shifts) })
     if (area) query.set('area', area)
@@ -145,8 +145,8 @@ export const api = {
   },
   downtime: (shifts: number, minMinutes = 0, shiftType = '', line = '', machine = '') => request<DowntimeReport>(`/api/v1/analytics/downtime?last_shifts=${shifts}&min_minutes=${minMinutes}${shiftType ? `&shift_type=${shiftType}` : ''}${scopeQuery(line, machine)}`),
   equipment: (shifts: number, shiftType = '', line = '', machine = '') => request<EquipmentReport>(`/api/v1/analytics/equipment?last_shifts=${shifts}${shiftType ? `&shift_type=${shiftType}` : ''}${scopeQuery(line, machine)}`),
-  diagnostics: (shifts: number, shiftType = '') => request<Diagnostics>(`/api/v1/analytics/diagnostics?last_shifts=${shifts}${shiftType ? `&shift_type=${shiftType}` : ''}`),
-  comparison: (shifts: number, shiftType = '') => request<Comparison>(`/api/v1/analytics/comparison?last_shifts=${shifts}${shiftType ? `&shift_type=${shiftType}` : ''}`),
+  diagnostics: (shifts: number, shiftType = '', line = '', machine = '') => request<Diagnostics>(`/api/v1/analytics/diagnostics?last_shifts=${shifts}${shiftType ? `&shift_type=${shiftType}` : ''}`),
+  comparison: (shifts: number, shiftType = '', line = '', machine = '') => request<Comparison>(`/api/v1/analytics/comparison?last_shifts=${shifts}${shiftType ? `&shift_type=${shiftType}` : ''}${scopeQuery(line, machine)}`),
   ask: (message: string, previousIntent: ChatReply['intent'] = null) =>
     request<ChatReply>('/api/v1/chat/query', {
       method: 'POST',

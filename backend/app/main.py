@@ -149,9 +149,11 @@ def week_comparison(session: Session = Depends(get_session)) -> dict:
 def diagnostics(
     last_shifts: int = Query(default=5, ge=1, le=30),
     shift_type: Literal["day", "night"] | None = Query(default=None),
+    line: str | None = Query(default=None),
+    machine: str | None = Query(default=None),
     session: Session = Depends(get_session),
 ) -> dict:
-    return {"diagnostics": load_diagnostics(session, last_shifts, shift_type)}
+    return {"diagnostics": load_diagnostics(session, last_shifts, shift_type, line, machine)}
 
 
 @app.post(
@@ -193,10 +195,10 @@ async def chat_query(
 
     if intent.shift_type and intent.kind not in ("overview", "hourly_trend", "downtime", "equipment", "machine_defects", "diagnostics", "comparison"):
         return {"answer": "Для этого отчёта фильтр типа смены пока недоступен.", "intent": intent, "result": None}
-    if (intent.line or intent.machine) and intent.kind not in ("overview", "hourly_trend", "downtime", "equipment", "machine_defects", "comparison"):
-        return {"answer": "Для этого отчёта уточните участок без линии и станка.", "intent": intent, "result": None}
+    if (intent.line or intent.machine) and intent.kind == "week_comparison":
+        return {"answer": "Для сравнения недель фильтр линии и станка пока недоступен.", "intent": intent, "result": None}
     if intent.kind == "diagnostics":
-        result = {"diagnostics": load_diagnostics(session, intent.last_shifts, intent.shift_type)}
+        result = {"diagnostics": load_diagnostics(session, intent.last_shifts, intent.shift_type, intent.line, intent.machine)}
         if intent.area:
             result["diagnostics"] = [row for row in result["diagnostics"] if row["area"] == intent.area]
     elif intent.kind == "week_comparison":
