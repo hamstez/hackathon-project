@@ -308,7 +308,26 @@ function Dashboard() {
                 </Box>
                 {previousIntent && <Button size="small" onClick={() => { setPreviousIntent(null); setChatReply(null) }}>Начать новый диалог</Button>}
                 {chatError && <Alert severity="error" sx={{ mt: 2 }}>{chatError}</Alert>}
-                {chatReply && <Paper variant="outlined" className="answer-card"><Typography variant="body1">{chatReply.answer}</Typography>{chatReply.intent && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>Запрос: {({ overview: 'сводка', hourly_trend: 'почасовая динамика', downtime: 'анализ простоев', equipment: 'загрузка оборудования', comparison: 'сравнение периодов', machine_defects: 'рейтинг станков по браку', unsupported: 'вне аналитики' })[chatReply.intent.kind]} · {chatReply.intent.last_shifts} смен{chatReply.intent.area ? ` · ${chatReply.intent.area}` : ''}</Typography>}</Paper>}
+                {chatReply && <Paper variant="outlined" className="answer-card"><Typography variant="body1">{chatReply.answer}</Typography>{chatReply.intent && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>Запрос: {({ overview: 'сводка', hourly_trend: 'почасовая динамика', downtime: 'анализ простоев', equipment: 'загрузка оборудования', comparison: 'сравнение периодов', machine_defects: 'рейтинг станков по браку', week_comparison: 'сравнение недель', unsupported: 'вне аналитики' })[chatReply.intent.kind]} · {chatReply.intent.last_shifts} смен{chatReply.intent.area ? ` · ${chatReply.intent.area}` : ''}</Typography>}</Paper>}
+                {chatReply?.intent?.kind === 'downtime' && chatReply.intent.min_downtime_minutes > 0 && (
+                  <Typography variant="caption">Длительность больше {number(chatReply.intent.min_downtime_minutes)} мин</Typography>
+                )}
+                {chatReply?.intent?.kind === 'week_comparison' && chatReply.result && 'changes' in chatReply.result && 'current' in chatReply.result && (
+                  <Box sx={{ mt: 2 }}>
+                    {chatReply.result.current && chatReply.result.previous ? (
+                      <>
+                        <Typography variant="body2" color="text.secondary">
+                          {chatReply.result.previous.from} — {chatReply.result.previous.to} / {chatReply.result.current.from} — {chatReply.result.current.to}
+                        </Typography>
+                        <Table><TableHead><TableRow><TableCell>Показатель</TableCell><TableCell align="right">Прошлая неделя</TableCell><TableCell align="right">Текущая неделя</TableCell></TableRow></TableHead>
+                          <TableBody>{([['План', 'planned_qty'], ['Выпуск', 'good_qty'], ['Брак', 'defect_qty']] as const).map(([label, key]) => (
+                            <TableRow key={key}><TableCell>{label}</TableCell><TableCell align="right">{number(chatReply.result && 'previous' in chatReply.result ? chatReply.result.previous?.totals[key] ?? 0 : 0)}</TableCell><TableCell align="right">{number(chatReply.result && 'current' in chatReply.result ? chatReply.result.current?.totals[key] ?? 0 : 0)}</TableCell></TableRow>
+                          ))}</TableBody>
+                        </Table>
+                      </>
+                    ) : <Typography>Нет данных для сравнения.</Typography>}
+                  </Box>
+                )}
                 {chatReply?.intent?.kind === 'machine_defects' && chatReply.result && 'machines' in chatReply.result && (
                   <Box sx={{ overflowX: 'auto', mt: 2 }}>
                     <Table><TableHead><TableRow><TableCell>Станок</TableCell><TableCell>Участок</TableCell><TableCell align="right">Брак</TableCell><TableCell align="right">Доля брака</TableCell></TableRow></TableHead>

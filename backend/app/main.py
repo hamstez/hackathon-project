@@ -12,6 +12,7 @@ from backend.app.analytics_repository import (
     load_equipment_report,
     load_hourly_trend,
     load_machine_defect_ranking,
+    load_week_comparison,
     load_recent_production_records,
 )
 from backend.app.db import get_session
@@ -21,6 +22,7 @@ from backend.app.schemas import (
     ChatQueryResponse,
     ComparisonResponse,
     MachineDefectRanking,
+    WeekComparison,
     DowntimeReportResponse,
     EquipmentReportResponse,
     HourlyTrendResponse,
@@ -116,6 +118,11 @@ def machine_defects(
     return load_machine_defect_ranking(session, last_shifts, area)
 
 
+@app.get("/api/v1/analytics/week-comparison", response_model=WeekComparison, tags=["Аналитика"])
+def week_comparison(session: Session = Depends(get_session)) -> dict:
+    return load_week_comparison(session)
+
+
 @app.post(
     "/api/v1/chat/query",
     response_model=ChatQueryResponse,
@@ -139,7 +146,9 @@ async def chat_query(
             "result": None,
         }
 
-    if intent.kind == "machine_defects":
+    if intent.kind == "week_comparison":
+        result = load_week_comparison(session)
+    elif intent.kind == "machine_defects":
         result = load_machine_defect_ranking(session, intent.last_shifts, intent.area)
     elif intent.kind == "comparison":
         result = compare_periods(load_recent_production_records(session, intent.last_shifts * 2), intent.last_shifts)
@@ -151,6 +160,11 @@ async def chat_query(
         }
     elif intent.kind == "downtime":
         result = load_downtime_report(session, intent.last_shifts, intent.area)
+        if intent.min_downtime_minutes:
+            result["events"] = [
+                event for event in result["events"]
+                if event["duration_minutes"] > intent.min_downtime_minutes
+            ]
     elif intent.kind == "equipment":
         result = load_equipment_report(session, intent.last_shifts, intent.area)
     else:

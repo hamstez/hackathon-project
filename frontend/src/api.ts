@@ -87,16 +87,23 @@ export type MachineDefectRanking = {
   machines: { machine_code: string; machine_name: string; area: string; good_qty: number; defect_qty: number; defect_rate_percent: number }[]
 }
 
+export type WeekComparison = {
+  current: { from: string; to: string; included_shifts: number; totals: Metrics } | null
+  previous: { from: string; to: string; included_shifts: number; totals: Metrics } | null
+  changes: Record<string, number | null>
+}
+
 export type ChatReply = {
   answer: string
   intent: {
-    kind: 'overview' | 'hourly_trend' | 'downtime' | 'equipment' | 'comparison' | 'machine_defects' | 'unsupported'
+    kind: 'overview' | 'hourly_trend' | 'downtime' | 'equipment' | 'comparison' | 'machine_defects' | 'week_comparison' | 'unsupported'
     last_shifts: number
+    min_downtime_minutes: number
     area: string | null
     needs_clarification: boolean
     clarification_question: string | null
   } | null
-  result: Overview | HourlyTrend | DowntimeReport | EquipmentReport | Comparison | MachineDefectRanking | null
+  result: Overview | HourlyTrend | DowntimeReport | EquipmentReport | Comparison | MachineDefectRanking | WeekComparison | null
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {

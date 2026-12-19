@@ -66,6 +66,19 @@ class ComparisonResponse(ApiModel):
     changes: dict[str, float | None]
 
 
+class WeekPeriod(ApiModel):
+    from_: date = Field(alias="from")
+    to: date
+    included_shifts: int
+    totals: TotalsResponse
+
+
+class WeekComparison(ApiModel):
+    current: WeekPeriod | None
+    previous: WeekPeriod | None
+    changes: dict[str, float | None]
+
+
 class HourlyPointResponse(ApiModel):
     work_date: date
     shift_number: int
@@ -143,9 +156,10 @@ class MachineDefectRanking(ApiModel):
 
 
 class AnalyticsIntent(ApiModel):
-    kind: Literal["overview", "hourly_trend", "downtime", "equipment", "comparison", "machine_defects", "unsupported"]
+    kind: Literal["overview", "hourly_trend", "downtime", "equipment", "comparison", "machine_defects", "week_comparison", "unsupported"]
     last_shifts: int = Field(default=5, ge=1, le=30)
     area: str | None = Field(default=None, min_length=1, max_length=120)
+    min_downtime_minutes: float = Field(default=0, ge=0, le=10080)
     needs_clarification: bool = False
     clarification_question: str | None = Field(default=None, max_length=300)
 
@@ -158,4 +172,4 @@ class ChatQueryRequest(ApiModel):
 class ChatQueryResponse(ApiModel):
     answer: str
     intent: AnalyticsIntent | None
-    result: OverviewResponse | HourlyTrendResponse | DowntimeReportResponse | EquipmentReportResponse | ComparisonResponse | MachineDefectRanking | None
+    result: OverviewResponse | HourlyTrendResponse | DowntimeReportResponse | EquipmentReportResponse | ComparisonResponse | MachineDefectRanking | WeekComparison | None

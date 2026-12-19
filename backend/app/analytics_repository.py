@@ -17,13 +17,15 @@ from backend.app.models import (
 )
 
 
-def load_recent_production_records(session: Session, last_shifts: int) -> list[ProductionRecord]:
+def load_recent_production_records(
+    session: Session, last_shifts: int, *, shift_ids: list[int] | None = None
+) -> list[ProductionRecord]:
     """Возвращает почасовые факты, сведённые к участку и смене.
 
     План, годный выпуск и брак предварительно агрегируются отдельно по станку и
     смене: так несколько причин брака не размножают суммы плана и выпуска при JOIN.
     """
-    recent_shift_ids = list(
+    recent_shift_ids = shift_ids if shift_ids is not None else list(
         session.scalars(
             select(Shift.id)
             .order_by(Shift.work_date.desc(), Shift.shift_number.desc())
@@ -487,3 +489,36 @@ def load_machine_defect_ranking(session: Session, last_shifts: int, area_name: s
                          "defect_rate_percent": round(row.defect_qty * 100 / total, 1)})
     rows.sort(key=lambda row: (-row["defect_rate_percent"], row["machine_code"]))
     return {"requested_shifts": last_shifts, "machines": rows[:3]}
+
+
+def load_week_comparison(session: Session) -> dict:
+    from datetime import timedelta
+    latest = session.scalar(select(func.max(Shift.work_date)))
+    if latest is None:
+        return {"current": None, "previous": None, "changes": {}}
+    monday = latest - timedelta(days=latest.weekday())
+    previous_monday = monday - timedelta(days=7)
+    shifts = list(session.scalars(
+        select(Shift).where(Shift.work_date >= previous_monday, Shift.work_date <= latest)
+    ))
+    current_ids = [shift.id for shift in shifts if shift.work_date >= monday]
+    previous_ids = [shift.id for shift in shifts if shift.work_date < monday]
+
+    def summarize(ids: list[int], start, end) -> dict:
+        from backend.app.analytics import build_overview
+        records = load_recent_production_records(session, len(ids), shift_ids=ids)
+        totals = build_overview(records, max(1, len(ids)))["totals"]
+        return {"from": start.isoformat(), "to": end.isoformat(),
+                "included_shifts": len(ids), "totals": totals}
+
+    current = summarize(current_ids, monday, latest)
+    previous = summarize(previous_ids, previous_monday, monday - timedelta(days=1))
+    changes = {}
+    for key in ("planned_qty", "good_qty", "defect_qty"):
+        before = previous["totals"][key]
+        after = current["totals"][key]
+        changes[key] = round((after - before) * 100 / before, 1) if before and current_ids else None
+    for key in ("plan_deviation_percent", "defect_rate_percent"):
+        before, after = previous["totals"][key], current["totals"][key]
+        changes[key] = round(after - before, 1) if before is not None and after is not None else None
+    return {"current": current, "previous": previous, "changes": changes}
