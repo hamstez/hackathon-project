@@ -102,6 +102,7 @@ class AreaDowntimeResponse(ApiModel):
 
 
 class DowntimeEventResponse(ApiModel):
+    line: str
     work_date: date
     shift_number: int
     area: str
@@ -126,6 +127,7 @@ class DowntimeReportResponse(ApiModel):
 
 
 class EquipmentMetricResponse(ApiModel):
+    line: str
     area: str
     machine_code: str
     machine_name: str

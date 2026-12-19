@@ -52,6 +52,7 @@ export type DowntimeReport = {
     work_date: string
     shift_number: number
     area: string
+    line: string
     machine_code: string
     machine_name: string
     reason: string
@@ -65,6 +66,7 @@ export type EquipmentReport = {
   period: Overview['period']
   equipment: {
     area: string
+    line: string
     machine_code: string
     machine_name: string
     available_minutes: number

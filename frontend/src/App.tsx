@@ -49,6 +49,8 @@ function MetricCard({ label, value, detail, accent }: { label: string; value: st
 function Dashboard() {
   const [shifts, setShifts] = useState(5)
   const [shiftType, setShiftType] = useState('')
+  const [reportLine, setReportLine] = useState('')
+  const [reportMachine, setReportMachine] = useState('')
   const [area, setArea] = useState('')
   const [overview, setOverview] = useState<Overview | null>(null)
   const [points, setPoints] = useState<HourlyPoint[]>([])
@@ -255,6 +257,20 @@ function Dashboard() {
               </CardContent>
             </Card>
 
+            <Stack direction={{ xs: 'column', sm: 'row' }} spacing={1} sx={{ mb: 2 }}>
+              <FormControl size="small" sx={{ minWidth: 160 }}>
+                <Select value={reportLine} displayEmpty aria-label="Линия отчётов" onChange={(event) => { setReportLine(event.target.value); setReportMachine('') }}>
+                  <MenuItem value="">Все линии</MenuItem>
+                  {[...new Set((equipment?.equipment ?? []).map((item) => item.line))].map((line) => <MenuItem key={line} value={line}>{line}</MenuItem>)}
+                </Select>
+              </FormControl>
+              <FormControl size="small" sx={{ minWidth: 160 }}>
+                <Select value={reportMachine} displayEmpty aria-label="Станок отчётов" onChange={(event) => setReportMachine(event.target.value)}>
+                  <MenuItem value="">Все станки</MenuItem>
+                  {(equipment?.equipment ?? []).filter((item) => !reportLine || item.line === reportLine).map((item) => <MenuItem key={item.machine_code} value={item.machine_code}>{item.machine_name}</MenuItem>)}
+                </Select>
+              </FormControl>
+            </Stack>
             <Box className="operations-grid">
               <Card className="panel table-panel">
                 <CardContent sx={{ p: 0 }}>
@@ -270,7 +286,7 @@ function Dashboard() {
                   </Box>
                   <Box sx={{ overflowX: 'auto' }}>
                     <Table size="medium"><TableHead><TableRow><TableCell>Участок</TableCell><TableCell>Станок</TableCell><TableCell>Причина</TableCell><TableCell>Дата</TableCell><TableCell align="right">Минуты</TableCell></TableRow></TableHead>
-                      <TableBody>{(downtime?.events ?? []).slice(0, 8).map((event, index) => <TableRow key={`${event.machine_code}-${event.starts_at}-${index}`} hover><TableCell>{event.area}</TableCell><TableCell>{event.machine_name}</TableCell><TableCell>{event.reason}</TableCell><TableCell>{new Date(event.work_date).toLocaleDateString('ru-RU')}</TableCell><TableCell align="right">{number(event.duration_minutes)}</TableCell></TableRow>)}</TableBody>
+                      <TableBody>{(downtime?.events ?? []).filter((event) => (!reportLine || event.line === reportLine) && (!reportMachine || event.machine_code === reportMachine)).slice(0, 8).map((event, index) => <TableRow key={`${event.machine_code}-${event.starts_at}-${index}`} hover><TableCell>{event.area}</TableCell><TableCell>{event.machine_name}</TableCell><TableCell>{event.reason}</TableCell><TableCell>{new Date(event.work_date).toLocaleDateString('ru-RU')}</TableCell><TableCell align="right">{number(event.duration_minutes)}</TableCell></TableRow>)}</TableBody>
                     </Table>
                     {downtime?.events.length === 0 && <Box className="empty-report">За выбранный период простоев нет.</Box>}
                   </Box>
@@ -282,7 +298,7 @@ function Dashboard() {
                   <Box className="panel-title-row"><Box><Typography variant="h6">Оборудование</Typography><Typography variant="body2" color="text.secondary">Загрузка и доступность станков</Typography></Box><Chip label={`${equipment?.equipment.length ?? 0} станка`} size="small" /></Box>
                   <Box sx={{ overflowX: 'auto' }}>
                     <Table size="medium"><TableHead><TableRow><TableCell>Участок</TableCell><TableCell>Станок</TableCell><TableCell align="right">Загрузка</TableCell><TableCell align="right">Доступность</TableCell><TableCell align="right">Простой, мин</TableCell></TableRow></TableHead>
-                      <TableBody>{(equipment?.equipment ?? []).map((item) => <TableRow key={item.machine_code} hover><TableCell>{item.area}</TableCell><TableCell>{item.machine_name}</TableCell><TableCell align="right">{percent(item.load_percent)}</TableCell><TableCell align="right">{percent(item.availability_percent)}</TableCell><TableCell align="right">{number(item.downtime_minutes)}</TableCell></TableRow>)}</TableBody>
+                      <TableBody>{(equipment?.equipment ?? []).filter((item) => (!reportLine || item.line === reportLine) && (!reportMachine || item.machine_code === reportMachine)).map((item) => <TableRow key={item.machine_code} hover><TableCell>{item.area}</TableCell><TableCell>{item.machine_name}</TableCell><TableCell align="right">{percent(item.load_percent)}</TableCell><TableCell align="right">{percent(item.availability_percent)}</TableCell><TableCell align="right">{number(item.downtime_minutes)}</TableCell></TableRow>)}</TableBody>
                     </Table>
                     {equipment?.equipment.length === 0 && <Box className="empty-report">Нет данных об оборудовании за выбранный период.</Box>}
                   </Box>

@@ -269,6 +269,7 @@ def _downtime_for_shifts(
             Area.name.label("area"),
             Machine.code.label("machine_code"),
             Machine.name.label("machine_name"),
+            ProductionLine.name.label("line"),
             DowntimeReason.name.label("reason"),
             DowntimeEvent.starts_at,
             DowntimeEvent.ends_at,
@@ -306,6 +307,7 @@ def _downtime_for_shifts(
                     "machine_id": event.machine_id,
                     "machine_code": event.machine_code,
                     "machine_name": event.machine_name,
+                    "line": event.line,
                     "reason": event.reason,
                     "starts_at": clipped_start,
                     "ends_at": clipped_end,
@@ -398,6 +400,7 @@ def load_equipment_report(session: Session, last_shifts: int, area_name: str | N
             Machine.id.label("machine_id"),
             Machine.code.label("machine_code"),
             Machine.name.label("machine_name"),
+            ProductionLine.name.label("line"),
             func.sum(planned.c.planned_hours).label("planned_hours"),
             func.sum(func.coalesce(runtime.c.runtime_minutes, 0)).label("runtime_minutes"),
         )
@@ -410,7 +413,7 @@ def load_equipment_report(session: Session, last_shifts: int, area_name: str | N
             (runtime.c.shift_id == planned.c.shift_id)
             & (runtime.c.machine_id == planned.c.machine_id),
         )
-        .group_by(Area.name, Machine.id, Machine.code, Machine.name)
+        .group_by(Area.name, Machine.id, Machine.code, Machine.name, ProductionLine.name)
         .order_by(Area.name, Machine.code)
     )
     if area_name:
@@ -421,12 +424,14 @@ def load_equipment_report(session: Session, last_shifts: int, area_name: str | N
     runtime_minutes: dict[tuple[str, str], int] = defaultdict(int)
     machine_ids: dict[tuple[str, str], int] = {}
     machine_names: dict[tuple[str, str], str] = {}
+    machine_lines: dict[tuple[str, str], str] = {}
     for row in rows:
         key = (row.area, row.machine_code)
         available_minutes[key] += int(row.planned_hours) * 60
         runtime_minutes[key] += int(row.runtime_minutes)
         machine_ids[key] = row.machine_id
         machine_names[key] = row.machine_name
+        machine_lines[key] = row.line
 
     downtime_by_machine: dict[int, float] = defaultdict(float)
     for (_, machine_id), seconds in downtime_seconds.items():
@@ -442,6 +447,7 @@ def load_equipment_report(session: Session, last_shifts: int, area_name: str | N
                 "area": key[0],
                 "machine_code": key[1],
                 "machine_name": machine_names[key],
+                "line": machine_lines[key],
                 "available_minutes": available,
                 "runtime_minutes": runtime_value,
                 "downtime_minutes": downtime,
