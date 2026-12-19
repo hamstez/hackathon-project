@@ -264,7 +264,7 @@ def _union_seconds(intervals: list[tuple]) -> float:
 
 
 def _downtime_for_shifts(
-    session: Session, shifts: list[Shift], area_name: str | None = None
+    session: Session, shifts: list[Shift], area_name: str | None = None, line_name: str | None = None, machine_code: str | None = None
 ) -> tuple[list[dict], dict[tuple[int, int], float]]:
     if not shifts:
         return [], {}
@@ -294,6 +294,10 @@ def _downtime_for_shifts(
     if area_name:
         statement = statement.where(Area.name == area_name)
 
+    if line_name:
+        statement = statement.where(ProductionLine.name == line_name)
+    if machine_code:
+        statement = statement.where(Machine.code == machine_code)
     raw_events = session.execute(statement).all()
     intervals_by_machine_shift: dict[tuple[int, int], list[tuple]] = defaultdict(list)
     event_rows = []
@@ -330,10 +334,10 @@ def _downtime_for_shifts(
 
 
 def load_downtime_report(
-    session: Session, last_shifts: int, area_name: str | None = None, shift_type: str | None = None
+    session: Session, last_shifts: int, area_name: str | None = None, shift_type: str | None = None, line_name: str | None = None, machine_code: str | None = None
 ) -> dict:
     shifts = _latest_shifts(session, last_shifts, shift_type)
-    event_rows, unique_seconds = _downtime_for_shifts(session, shifts, area_name)
+    event_rows, unique_seconds = _downtime_for_shifts(session, shifts, area_name, line_name, machine_code)
     area_seconds: dict[str, float] = defaultdict(float)
     machine_area = {}
     for event in event_rows:
@@ -371,10 +375,10 @@ def load_downtime_report(
     }
 
 
-def load_equipment_report(session: Session, last_shifts: int, area_name: str | None = None, shift_type: str | None = None) -> dict:
+def load_equipment_report(session: Session, last_shifts: int, area_name: str | None = None, shift_type: str | None = None, line_name: str | None = None, machine_code: str | None = None) -> dict:
     shifts = _latest_shifts(session, last_shifts, shift_type)
     shift_ids = [shift.id for shift in shifts]
-    downtime_rows, downtime_seconds = _downtime_for_shifts(session, shifts, area_name)
+    downtime_rows, downtime_seconds = _downtime_for_shifts(session, shifts, area_name, line_name, machine_code)
     if not shift_ids:
         return {
             "period": {"requested_shifts": last_shifts, "included_shifts": 0, "from": None, "to": None},
@@ -426,6 +430,10 @@ def load_equipment_report(session: Session, last_shifts: int, area_name: str | N
     if area_name:
         statement = statement.where(Area.name == area_name)
 
+    if line_name:
+        statement = statement.where(ProductionLine.name == line_name)
+    if machine_code:
+        statement = statement.where(Machine.code == machine_code)
     rows = session.execute(statement).all()
     available_minutes: dict[tuple[str, str], int] = defaultdict(int)
     runtime_minutes: dict[tuple[str, str], int] = defaultdict(int)
@@ -476,7 +484,7 @@ def load_equipment_report(session: Session, last_shifts: int, area_name: str | N
     }
 
 
-def load_machine_defect_ranking(session: Session, last_shifts: int, area_name: str | None = None, shift_type: str | None = None) -> dict:
+def load_machine_defect_ranking(session: Session, last_shifts: int, area_name: str | None = None, shift_type: str | None = None, line_name: str | None = None, machine_code: str | None = None) -> dict:
     shifts = _latest_shifts(session, last_shifts, shift_type)
     shift_ids = [shift.id for shift in shifts]
     facts = (
@@ -504,6 +512,10 @@ def load_machine_defect_ranking(session: Session, last_shifts: int, area_name: s
     )
     if area_name:
         statement = statement.where(Area.name == area_name)
+    if line_name:
+        statement = statement.where(ProductionLine.name == line_name)
+    if machine_code:
+        statement = statement.where(Machine.code == machine_code)
     rows = []
     for row in session.execute(statement):
         total = row.good_qty + row.defect_qty
