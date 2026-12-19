@@ -98,14 +98,14 @@ function Dashboard() {
     api.comparison(shifts).then((data) => active && setComparison(data))
       .catch((reason: Error) => active && setComparisonError(reason.message))
     return () => { active = false }
-  }, [shifts])
+  }, [shifts, shiftType])
 
   useEffect(() => {
     let active = true
-    api.downtime(shifts).then((data) => active && setChartEvents(data.events))
+    api.downtime(shifts, 0, shiftType).then((data) => active && setChartEvents(data.events))
       .catch(() => active && setChartEvents([]))
     return () => { active = false }
-  }, [shifts])
+  }, [shifts, shiftType])
 
   useEffect(() => {
     let active = true
@@ -117,11 +117,11 @@ function Dashboard() {
   useEffect(() => {
     if (!area) return
     let active = true
-    api.trend(shifts, area)
+    api.trend(shifts, area, shiftType)
       .then((data) => active && setPoints(data.points))
       .catch((reason: Error) => active && setError(reason.message))
     return () => { active = false }
-  }, [shifts, area])
+  }, [shifts, area, shiftType])
 
   const dateRange = useMemo(() => {
     const from = overview?.period.from
@@ -180,7 +180,7 @@ function Dashboard() {
           </Stack>
 
           {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
-          {shiftType && <Typography variant="caption" color="text.secondary">Тип смены применяется к сводке, простоям и оборудованию.</Typography>}
+          {shiftType && <Typography variant="caption" color="text.secondary">Тип смены применяется к сводке, графику, простоям и оборудованию.</Typography>}
           {loading && !overview ? <Box className="loading-box"><CircularProgress size={28} /></Box> : <>
             <Box className="metric-grid">
               <MetricCard label="Плановый выпуск" value={number(totals?.planned_qty ?? 0)} detail="изделий за период" accent="#91a0b5" />

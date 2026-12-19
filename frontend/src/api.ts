@@ -128,9 +128,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export const api = {
   overview: (shifts: number, shiftType = '') => request<Overview>(`/api/v1/analytics/overview?last_shifts=${shifts}${shiftType ? `&shift_type=${shiftType}` : ''}`),
-  trend: (shifts: number, area: string) => {
+  trend: (shifts: number, area: string, shiftType = '') => {
     const query = new URLSearchParams({ last_shifts: String(shifts) })
     if (area) query.set('area', area)
+    if (shiftType) query.set('shift_type', shiftType)
     return request<HourlyTrend>(`/api/v1/analytics/hourly-trend?${query}`)
   },
   downtime: (shifts: number, minMinutes = 0, shiftType = '') => request<DowntimeReport>(`/api/v1/analytics/downtime?last_shifts=${shifts}&min_minutes=${minMinutes}${shiftType ? `&shift_type=${shiftType}` : ''}`),

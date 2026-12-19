@@ -124,16 +124,9 @@ def load_recent_production_records(
 
 
 def load_hourly_trend(
-    session: Session, last_shifts: int, area_name: str | None = None
+    session: Session, last_shifts: int, area_name: str | None = None, shift_type: str | None = None
 ) -> list[dict]:
-    """Готовит почасовые точки для графика, не размножая суммы при JOIN причин брака."""
-    recent_shift_ids = list(
-        session.scalars(
-            select(Shift.id)
-            .order_by(Shift.work_date.desc(), Shift.shift_number.desc())
-            .limit(last_shifts)
-        )
-    )
+    recent_shift_ids = [shift.id for shift in _latest_shifts(session, last_shifts, shift_type)]
     if not recent_shift_ids:
         return []
 

@@ -75,12 +75,13 @@ def period_comparison(
 def hourly_trend(
     last_shifts: int = Query(default=5, ge=1, le=30, description="Число последних смен"),
     area: str | None = Query(default=None, min_length=1, max_length=120),
+    shift_type: Literal["day", "night"] | None = Query(default=None),
     session: Session = Depends(get_session),
 ) -> dict:
     return {
         "last_shifts": last_shifts,
         "area": area,
-        "points": load_hourly_trend(session, last_shifts, area),
+        "points": load_hourly_trend(session, last_shifts, area, shift_type),
     }
 
 
@@ -173,7 +174,7 @@ async def chat_query(
             "result": None,
         }
 
-    if intent.shift_type and intent.kind not in ("overview", "downtime", "equipment", "machine_defects"):
+    if intent.shift_type and intent.kind not in ("overview", "hourly_trend", "downtime", "equipment", "machine_defects"):
         return {"answer": "Для этого отчёта фильтр типа смены пока недоступен.", "intent": intent, "result": None}
     if intent.kind == "diagnostics":
         result = {"diagnostics": load_diagnostics(session, intent.last_shifts)}
@@ -189,7 +190,7 @@ async def chat_query(
         result = {
             "last_shifts": intent.last_shifts,
             "area": intent.area,
-            "points": load_hourly_trend(session, intent.last_shifts, intent.area),
+            "points": load_hourly_trend(session, intent.last_shifts, intent.area, intent.shift_type),
         }
     elif intent.kind == "downtime":
         result = load_downtime_report(session, intent.last_shifts, intent.area, intent.shift_type)
