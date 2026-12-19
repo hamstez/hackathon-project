@@ -162,10 +162,17 @@ class DowntimeReasonMetric(ApiModel):
     minutes: float
 
 
+class DefectReasonMetric(ApiModel):
+    reason: str
+    quantity: int
+
+
 class AreaDiagnostic(ApiModel):
     area: str
     plan_deviation_percent: float
     downtime_reasons: list[DowntimeReasonMetric]
+    defect_reasons: list[DefectReasonMetric]
+    defect_rate_percent: float | None
     action: str
 
 

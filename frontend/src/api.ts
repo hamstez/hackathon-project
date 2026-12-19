@@ -96,7 +96,7 @@ export type WeekComparison = {
 }
 
 export type Diagnostics = {
-  diagnostics: { area: string; plan_deviation_percent: number; downtime_reasons: { reason: string; minutes: number }[]; action: string }[]
+  diagnostics: { area: string; plan_deviation_percent: number; downtime_reasons: { reason: string; minutes: number }[]; defect_reasons: { reason: string; quantity: number }[]; defect_rate_percent: number | null; action: string }[]
 }
 
 export type ChatReply = {

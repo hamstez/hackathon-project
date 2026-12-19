@@ -198,6 +198,8 @@ function Dashboard() {
                       <Typography variant="body2" sx={{ fontWeight: 600 }}>
                         {item.area} · {item.metric === 'plan_deviation_percent' ? 'Отклонение от плана' : 'Доля брака'} {percent(item.value)}
                       </Typography>
+                      <Typography variant="body2">Доля брака · {percent(item.defect_rate_percent)}</Typography>
+                      {item.defect_reasons.map((reason) => <Typography key={reason.reason} variant="body2" color="text.secondary">{reason.reason} · {number(reason.quantity)} шт.</Typography>)}
                       <Typography variant="body2" color="text.secondary">{item.action}</Typography>
                     </Box>
                   ))}
@@ -213,6 +215,8 @@ function Dashboard() {
                     <Box key={item.area} sx={{ mt: 2 }}>
                       <Typography variant="body2" sx={{ fontWeight: 600 }}>{item.area} · {percent(item.plan_deviation_percent)}</Typography>
                       {item.downtime_reasons.map((reason) => <Typography key={reason.reason} variant="body2">{reason.reason} · {number(reason.minutes)} мин</Typography>)}
+                      <Typography variant="body2">Доля брака · {percent(item.defect_rate_percent)}</Typography>
+                      {item.defect_reasons.map((reason) => <Typography key={reason.reason} variant="body2" color="text.secondary">{reason.reason} · {number(reason.quantity)} шт.</Typography>)}
                       <Typography variant="body2" color="text.secondary">{item.action}</Typography>
                     </Box>
                   ))}

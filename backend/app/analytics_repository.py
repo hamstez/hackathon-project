@@ -7,6 +7,7 @@ from backend.app.analytics import ProductionRecord
 from backend.app.models import (
     Area,
     DefectFactHourly,
+    DefectReason,
     DowntimeEvent,
     DowntimeReason,
     Machine,
@@ -545,6 +546,23 @@ def load_diagnostics(session: Session, last_shifts: int) -> list[dict]:
     from backend.app.analytics import build_overview
     overview = build_overview(load_recent_production_records(session, last_shifts), last_shifts)
     downtime = load_downtime_report(session, last_shifts)
+    shift_ids = [shift.id for shift in _latest_shifts(session, last_shifts)]
+    defect_rows = session.execute(
+        select(Area.name.label("area"), DefectReason.name.label("reason"),
+               func.sum(DefectFactHourly.defect_qty).label("quantity"))
+        .select_from(DefectFactHourly)
+        .join(Machine, Machine.id == DefectFactHourly.machine_id)
+        .join(ProductionLine, ProductionLine.id == Machine.line_id)
+        .join(Area, Area.id == ProductionLine.area_id)
+        .join(DefectReason, DefectReason.id == DefectFactHourly.reason_id)
+        .where(DefectFactHourly.shift_id.in_(shift_ids))
+        .group_by(Area.name, DefectReason.name)
+        .order_by(func.sum(DefectFactHourly.defect_qty).desc())
+    ).all()
+    defects_by_area = defaultdict(list)
+    for row in defect_rows:
+        if row.quantity:
+            defects_by_area[row.area].append({"reason": row.reason, "quantity": int(row.quantity)})
     results = []
     for area in overview["areas"]:
         deviation = area["plan_deviation_percent"]
@@ -557,7 +575,8 @@ def load_diagnostics(session: Session, last_shifts: int) -> list[dict]:
         ranked = [{"reason": reason, "minutes": round(minutes, 1)}
                   for reason, minutes in sorted(reasons.items(), key=lambda pair: -pair[1])]
         results.append({"area": area["area"], "plan_deviation_percent": deviation,
-                        "downtime_reasons": ranked,
+                        "downtime_reasons": ranked, "defect_reasons": defects_by_area[area["area"]],
+                        "defect_rate_percent": area["defect_rate_percent"],
                         "action": "Проверьте события простоя за этот период." if ranked
                         else "Проверьте журнал производства: зарегистрированных простоев нет."})
     return sorted(results, key=lambda row: row["plan_deviation_percent"])
