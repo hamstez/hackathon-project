@@ -102,7 +102,7 @@ function Dashboard() {
 
   useEffect(() => {
     let active = true
-    api.downtime(shifts, 0, shiftType).then((data) => active && setChartEvents(data.events))
+    api.downtime(shifts, 0, shiftType, reportLine, reportMachine).then((data) => active && setChartEvents(data.events))
       .catch(() => active && setChartEvents([]))
     return () => { active = false }
   }, [shifts, shiftType, reportLine, reportMachine])
