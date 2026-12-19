@@ -539,3 +539,25 @@ def load_week_comparison(session: Session) -> dict:
         before, after = previous["totals"][key], current["totals"][key]
         changes[key] = round(after - before, 1) if before is not None and after is not None else None
     return {"current": current, "previous": previous, "changes": changes}
+
+
+def load_diagnostics(session: Session, last_shifts: int) -> list[dict]:
+    from backend.app.analytics import build_overview
+    overview = build_overview(load_recent_production_records(session, last_shifts), last_shifts)
+    downtime = load_downtime_report(session, last_shifts)
+    results = []
+    for area in overview["areas"]:
+        deviation = area["plan_deviation_percent"]
+        if deviation is None or deviation >= 0:
+            continue
+        reasons = defaultdict(float)
+        for event in downtime["events"]:
+            if event["area"] == area["area"]:
+                reasons[event["reason"]] += event["duration_minutes"]
+        ranked = [{"reason": reason, "minutes": round(minutes, 1)}
+                  for reason, minutes in sorted(reasons.items(), key=lambda pair: -pair[1])]
+        results.append({"area": area["area"], "plan_deviation_percent": deviation,
+                        "downtime_reasons": ranked,
+                        "action": "Проверьте события простоя за этот период." if ranked
+                        else "Проверьте журнал производства: зарегистрированных простоев нет."})
+    return sorted(results, key=lambda row: row["plan_deviation_percent"])

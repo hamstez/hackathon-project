@@ -157,8 +157,24 @@ class MachineDefectRanking(ApiModel):
     machines: list[MachineDefectMetric]
 
 
+class DowntimeReasonMetric(ApiModel):
+    reason: str
+    minutes: float
+
+
+class AreaDiagnostic(ApiModel):
+    area: str
+    plan_deviation_percent: float
+    downtime_reasons: list[DowntimeReasonMetric]
+    action: str
+
+
+class DiagnosticsResponse(ApiModel):
+    diagnostics: list[AreaDiagnostic]
+
+
 class AnalyticsIntent(ApiModel):
-    kind: Literal["overview", "hourly_trend", "downtime", "equipment", "comparison", "machine_defects", "week_comparison", "unsupported"]
+    kind: Literal["overview", "hourly_trend", "downtime", "equipment", "comparison", "machine_defects", "week_comparison", "diagnostics", "unsupported"]
     last_shifts: int = Field(default=5, ge=1, le=30)
     area: str | None = Field(default=None, min_length=1, max_length=120)
     shift_type: Literal["day", "night"] | None = None
@@ -175,4 +191,4 @@ class ChatQueryRequest(ApiModel):
 class ChatQueryResponse(ApiModel):
     answer: str
     intent: AnalyticsIntent | None
-    result: OverviewResponse | HourlyTrendResponse | DowntimeReportResponse | EquipmentReportResponse | ComparisonResponse | MachineDefectRanking | WeekComparison | None
+    result: OverviewResponse | HourlyTrendResponse | DowntimeReportResponse | EquipmentReportResponse | ComparisonResponse | MachineDefectRanking | WeekComparison | DiagnosticsResponse | None

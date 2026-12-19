@@ -22,7 +22,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
-import { api, type ChatReply, type Comparison, type DowntimeReport, type EquipmentReport, type HourlyPoint, type Overview } from './api'
+import { api, type Diagnostics, type ChatReply, type Comparison, type DowntimeReport, type EquipmentReport, type HourlyPoint, type Overview } from './api'
 import { TrendChart } from './TrendChart'
 
 const shiftsOptions = [5, 10, 15, 30]
@@ -47,6 +47,7 @@ function MetricCard({ label, value, detail, accent }: { label: string; value: st
 }
 
 function Dashboard() {
+  const [diagnostics, setDiagnostics] = useState<Diagnostics | null>(null)
   const [shifts, setShifts] = useState(5)
   const [shiftType, setShiftType] = useState('')
   const [reportLine, setReportLine] = useState('')
@@ -67,6 +68,13 @@ function Dashboard() {
   const [chatReply, setChatReply] = useState<ChatReply | null>(null)
   const [chatError, setChatError] = useState('')
   const [previousIntent, setPreviousIntent] = useState<ChatReply['intent']>(null)
+
+  useEffect(() => {
+    let active = true
+    api.diagnostics(shifts).then((data) => active && setDiagnostics(data))
+      .catch(() => active && setDiagnostics(null))
+    return () => { active = false }
+  }, [shifts])
 
   useEffect(() => {
     let active = true
@@ -193,6 +201,22 @@ function Dashboard() {
                       <Typography variant="body2" color="text.secondary">{item.action}</Typography>
                     </Box>
                   ))}
+                </CardContent>
+              </Card>
+            )}
+            {!!diagnostics?.diagnostics.length && (
+              <Card className="panel table-panel">
+                <CardContent>
+                  <Typography variant="h6">Диагностика отклонений</Typography>
+                  <Typography variant="body2" color="text.secondary">Зарегистрированные простои на участках с отставанием от плана.</Typography>
+                  {diagnostics.diagnostics.map((item) => (
+                    <Box key={item.area} sx={{ mt: 2 }}>
+                      <Typography variant="body2" sx={{ fontWeight: 600 }}>{item.area} · {percent(item.plan_deviation_percent)}</Typography>
+                      {item.downtime_reasons.map((reason) => <Typography key={reason.reason} variant="body2">{reason.reason} · {number(reason.minutes)} мин</Typography>)}
+                      <Typography variant="body2" color="text.secondary">{item.action}</Typography>
+                    </Box>
+                  ))}
+                  <Typography variant="caption" color="text.secondary">Совпадение событий не подтверждает причинную связь.</Typography>
                 </CardContent>
               </Card>
             )}
@@ -335,7 +359,7 @@ function Dashboard() {
                 </Box>
                 {previousIntent && <Button size="small" onClick={() => { setPreviousIntent(null); setChatReply(null) }}>Начать новый диалог</Button>}
                 {chatError && <Alert severity="error" sx={{ mt: 2 }}>{chatError}</Alert>}
-                {chatReply && <Paper variant="outlined" className="answer-card"><Typography variant="body1">{chatReply.answer}</Typography>{chatReply.intent && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>Запрос: {({ overview: 'сводка', hourly_trend: 'почасовая динамика', downtime: 'анализ простоев', equipment: 'загрузка оборудования', comparison: 'сравнение периодов', machine_defects: 'рейтинг станков по браку', week_comparison: 'сравнение недель', unsupported: 'вне аналитики' })[chatReply.intent.kind]} · {chatReply.intent.last_shifts} смен{chatReply.intent.area ? ` · ${chatReply.intent.area}` : ''}</Typography>}</Paper>}
+                {chatReply && <Paper variant="outlined" className="answer-card"><Typography variant="body1">{chatReply.answer}</Typography>{chatReply.intent && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>Запрос: {({ overview: 'сводка', hourly_trend: 'почасовая динамика', downtime: 'анализ простоев', equipment: 'загрузка оборудования', comparison: 'сравнение периодов', machine_defects: 'рейтинг станков по браку', week_comparison: 'сравнение недель', diagnostics: 'диагностика отклонений', unsupported: 'вне аналитики' })[chatReply.intent.kind]} · {chatReply.intent.last_shifts} смен{chatReply.intent.area ? ` · ${chatReply.intent.area}` : ''}</Typography>}</Paper>}
                 {chatReply?.intent?.kind === 'downtime' && chatReply.intent.min_downtime_minutes > 0 && (
                   <Typography variant="caption">Длительность больше {number(chatReply.intent.min_downtime_minutes)} мин</Typography>
                 )}

@@ -95,10 +95,14 @@ export type WeekComparison = {
   changes: Record<string, number | null>
 }
 
+export type Diagnostics = {
+  diagnostics: { area: string; plan_deviation_percent: number; downtime_reasons: { reason: string; minutes: number }[]; action: string }[]
+}
+
 export type ChatReply = {
   answer: string
   intent: {
-    kind: 'overview' | 'hourly_trend' | 'downtime' | 'equipment' | 'comparison' | 'machine_defects' | 'week_comparison' | 'unsupported'
+    kind: 'overview' | 'hourly_trend' | 'downtime' | 'equipment' | 'comparison' | 'machine_defects' | 'week_comparison' | 'diagnostics' | 'unsupported'
     last_shifts: number
     shift_type: 'day' | 'night' | null
     min_downtime_minutes: number
@@ -106,7 +110,7 @@ export type ChatReply = {
     needs_clarification: boolean
     clarification_question: string | null
   } | null
-  result: Overview | HourlyTrend | DowntimeReport | EquipmentReport | Comparison | MachineDefectRanking | WeekComparison | null
+  result: Overview | HourlyTrend | DowntimeReport | EquipmentReport | Comparison | MachineDefectRanking | WeekComparison | Diagnostics | null
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -131,6 +135,7 @@ export const api = {
   },
   downtime: (shifts: number, minMinutes = 0) => request<DowntimeReport>(`/api/v1/analytics/downtime?last_shifts=${shifts}&min_minutes=${minMinutes}`),
   equipment: (shifts: number) => request<EquipmentReport>(`/api/v1/analytics/equipment?last_shifts=${shifts}`),
+  diagnostics: (shifts: number) => request<Diagnostics>(`/api/v1/analytics/diagnostics?last_shifts=${shifts}`),
   comparison: (shifts: number) => request<Comparison>(`/api/v1/analytics/comparison?last_shifts=${shifts}`),
   ask: (message: string, previousIntent: ChatReply['intent'] = null) =>
     request<ChatReply>('/api/v1/chat/query', {

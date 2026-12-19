@@ -14,6 +14,7 @@ from backend.app.analytics_repository import (
     load_hourly_trend,
     load_machine_defect_ranking,
     load_week_comparison,
+    load_diagnostics,
     load_recent_production_records,
 )
 from backend.app.db import get_session
@@ -25,6 +26,7 @@ from backend.app.schemas import (
     ComparisonResponse,
     MachineDefectRanking,
     WeekComparison,
+    DiagnosticsResponse,
     DowntimeReportResponse,
     EquipmentReportResponse,
     HourlyTrendResponse,
@@ -126,6 +128,11 @@ def week_comparison(session: Session = Depends(get_session)) -> dict:
     return load_week_comparison(session)
 
 
+@app.get("/api/v1/analytics/diagnostics", response_model=DiagnosticsResponse, tags=["Аналитика"])
+def diagnostics(last_shifts: int = Query(default=5, ge=1, le=30), session: Session = Depends(get_session)) -> dict:
+    return {"diagnostics": load_diagnostics(session, last_shifts)}
+
+
 @app.post(
     "/api/v1/chat/query",
     response_model=ChatQueryResponse,
@@ -163,7 +170,11 @@ async def chat_query(
             "result": None,
         }
 
-    if intent.kind == "week_comparison":
+    if intent.kind == "diagnostics":
+        result = {"diagnostics": load_diagnostics(session, intent.last_shifts)}
+        if intent.area:
+            result["diagnostics"] = [row for row in result["diagnostics"] if row["area"] == intent.area]
+    elif intent.kind == "week_comparison":
         result = load_week_comparison(session)
     elif intent.kind == "machine_defects":
         result = load_machine_defect_ranking(session, intent.last_shifts, intent.area)
