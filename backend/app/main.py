@@ -181,6 +181,8 @@ async def chat_query(
 
     if intent.shift_type and intent.kind not in ("overview", "hourly_trend", "downtime", "equipment", "machine_defects", "diagnostics", "comparison"):
         return {"answer": "Для этого отчёта фильтр типа смены пока недоступен.", "intent": intent, "result": None}
+    if (intent.line or intent.machine) and intent.kind not in ("overview", "hourly_trend"):
+        return {"answer": "Фильтр линии и станка пока доступен для сводки и почасового выпуска.", "intent": intent, "result": None}
     if intent.kind == "diagnostics":
         result = {"diagnostics": load_diagnostics(session, intent.last_shifts, intent.shift_type)}
         if intent.area:
@@ -195,7 +197,7 @@ async def chat_query(
         result = {
             "last_shifts": intent.last_shifts,
             "area": intent.area,
-            "points": load_hourly_trend(session, intent.last_shifts, intent.area, intent.shift_type),
+            "points": load_hourly_trend(session, intent.last_shifts, intent.area, intent.shift_type, intent.line, intent.machine),
         }
     elif intent.kind == "downtime":
         result = load_downtime_report(session, intent.last_shifts, intent.area, intent.shift_type)
@@ -207,7 +209,7 @@ async def chat_query(
     elif intent.kind == "equipment":
         result = load_equipment_report(session, intent.last_shifts, intent.area, intent.shift_type)
     else:
-        records = load_recent_production_records(session, intent.last_shifts, shift_type=intent.shift_type)
+        records = load_recent_production_records(session, intent.last_shifts, shift_type=intent.shift_type, line_name=intent.line, machine_code=intent.machine)
         if intent.area:
             records = [record for record in records if record.area == intent.area]
         result = build_overview(records, intent.last_shifts, data_source="postgresql")

@@ -184,6 +184,8 @@ class AnalyticsIntent(ApiModel):
     kind: Literal["overview", "hourly_trend", "downtime", "equipment", "comparison", "machine_defects", "week_comparison", "diagnostics", "unsupported"]
     last_shifts: int = Field(default=5, ge=1, le=30)
     area: str | None = Field(default=None, min_length=1, max_length=120)
+    line: str | None = Field(default=None, min_length=1, max_length=120)
+    machine: str | None = Field(default=None, min_length=1, max_length=40)
     shift_type: Literal["day", "night"] | None = None
     min_downtime_minutes: float = Field(default=0, ge=0, le=10080)
     needs_clarification: bool = False

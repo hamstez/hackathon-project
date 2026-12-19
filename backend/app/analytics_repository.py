@@ -19,7 +19,7 @@ from backend.app.models import (
 
 
 def load_recent_production_records(
-    session: Session, last_shifts: int, *, shift_ids: list[int] | None = None, shift_type: str | None = None
+    session: Session, last_shifts: int, *, shift_ids: list[int] | None = None, shift_type: str | None = None, line_name: str | None = None, machine_code: str | None = None
 ) -> list[ProductionRecord]:
     """Возвращает почасовые факты, сведённые к участку и смене.
 
@@ -107,6 +107,10 @@ def load_recent_production_records(
         .order_by(Shift.work_date, Shift.shift_number, Area.name)
     )
 
+    if line_name:
+        statement = statement.where(ProductionLine.name == line_name)
+    if machine_code:
+        statement = statement.where(Machine.code == machine_code)
     result = session.execute(statement).all()
     ordered_shifts = sorted({(row.work_date, row.shift_number) for row in result})
     shift_order = {shift_key: index + 1 for index, shift_key in enumerate(ordered_shifts)}
@@ -124,7 +128,7 @@ def load_recent_production_records(
 
 
 def load_hourly_trend(
-    session: Session, last_shifts: int, area_name: str | None = None, shift_type: str | None = None
+    session: Session, last_shifts: int, area_name: str | None = None, shift_type: str | None = None, line_name: str | None = None, machine_code: str | None = None
 ) -> list[dict]:
     recent_shift_ids = [shift.id for shift in _latest_shifts(session, last_shifts, shift_type)]
     if not recent_shift_ids:
@@ -209,6 +213,10 @@ def load_hourly_trend(
     if area_name:
         statement = statement.where(Area.name == area_name)
 
+    if line_name:
+        statement = statement.where(ProductionLine.name == line_name)
+    if machine_code:
+        statement = statement.where(Machine.code == machine_code)
     rows = session.execute(statement).all()
     return [
         {
