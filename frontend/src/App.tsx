@@ -48,6 +48,7 @@ function MetricCard({ label, value, detail, accent }: { label: string; value: st
 
 function Dashboard() {
   const [shifts, setShifts] = useState(5)
+  const [shiftType, setShiftType] = useState('')
   const [area, setArea] = useState('')
   const [overview, setOverview] = useState<Overview | null>(null)
   const [points, setPoints] = useState<HourlyPoint[]>([])
@@ -69,7 +70,7 @@ function Dashboard() {
     let active = true
     setLoading(true)
     setError('')
-    api.overview(shifts)
+    api.overview(shifts, shiftType)
       .then((data) => {
         if (!active) return
         setOverview(data)
@@ -78,7 +79,7 @@ function Dashboard() {
       .catch((reason: Error) => active && setError(reason.message))
       .finally(() => active && setLoading(false))
     return () => { active = false }
-  }, [shifts])
+  }, [shifts, shiftType])
 
   useEffect(() => {
     let active = true
@@ -151,15 +152,25 @@ function Dashboard() {
 
         <Box className="page-content">
           <Stack className="page-heading" direction={{ xs: 'column', sm: 'row' }} spacing={2} sx={{ justifyContent: 'space-between', alignItems: { xs: 'flex-start', sm: 'center' } }}>
-            <Box><Typography variant="h4">Обзор цеха</Typography><Typography color="text.secondary" sx={{ mt: 0.7 }}>{dateRange} · смена 1</Typography></Box>
+            <Box><Typography variant="h4">Обзор цеха</Typography><Typography color="text.secondary" sx={{ mt: 0.7 }}>{dateRange}</Typography></Box>
+            <Stack direction="row" spacing={1}>
+              <FormControl size="small" sx={{ minWidth: 145 }}>
+                <Select<string> value={shiftType} onChange={(event) => setShiftType(event.target.value)} aria-label="Тип смены для сводки">
+                  <MenuItem value="">Все смены</MenuItem>
+                  <MenuItem value="day">Дневные</MenuItem>
+                  <MenuItem value="night">Ночные</MenuItem>
+                </Select>
+              </FormControl>
             <FormControl size="small" sx={{ minWidth: 170 }}>
               <Select<number> value={shifts} onChange={(event) => setShifts(Number(event.target.value))} aria-label="Период">
                 {shiftsOptions.map((value) => <MenuItem key={value} value={value}>Последние {value} смен</MenuItem>)}
               </Select>
             </FormControl>
+            </Stack>
           </Stack>
 
           {error && <Alert severity="error" sx={{ mb: 2 }}>{error}</Alert>}
+          {shiftType && <Typography variant="caption" color="text.secondary">Фильтр типа смены применяется к сводке и таблицам выпуска.</Typography>}
           {loading && !overview ? <Box className="loading-box"><CircularProgress size={28} /></Box> : <>
             <Box className="metric-grid">
               <MetricCard label="Плановый выпуск" value={number(totals?.planned_qty ?? 0)} detail="изделий за период" accent="#91a0b5" />

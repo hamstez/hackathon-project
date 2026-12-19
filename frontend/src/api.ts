@@ -98,6 +98,7 @@ export type ChatReply = {
   intent: {
     kind: 'overview' | 'hourly_trend' | 'downtime' | 'equipment' | 'comparison' | 'machine_defects' | 'week_comparison' | 'unsupported'
     last_shifts: number
+    shift_type: 'day' | 'night' | null
     min_downtime_minutes: number
     area: string | null
     needs_clarification: boolean
@@ -120,7 +121,7 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 }
 
 export const api = {
-  overview: (shifts: number) => request<Overview>(`/api/v1/analytics/overview?last_shifts=${shifts}`),
+  overview: (shifts: number, shiftType = '') => request<Overview>(`/api/v1/analytics/overview?last_shifts=${shifts}${shiftType ? `&shift_type=${shiftType}` : ''}`),
   trend: (shifts: number, area: string) => {
     const query = new URLSearchParams({ last_shifts: String(shifts) })
     if (area) query.set('area', area)

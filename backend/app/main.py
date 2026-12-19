@@ -1,4 +1,5 @@
 from pathlib import Path
+from typing import Literal
 
 from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.staticfiles import StaticFiles
@@ -47,10 +48,11 @@ def health_check(session: Session = Depends(get_session)) -> dict[str, str]:
 
 @app.get("/api/v1/analytics/overview", response_model=OverviewResponse, tags=["Аналитика"])
 def analytics_overview(
+    shift_type: Literal["day", "night"] | None = Query(default=None),
     last_shifts: int = Query(default=5, ge=1, le=30, description="Число последних смен"),
     session: Session = Depends(get_session),
 ) -> dict:
-    records = load_recent_production_records(session, last_shifts)
+    records = load_recent_production_records(session, last_shifts, shift_type=shift_type)
     return build_overview(records, last_shifts, data_source="postgresql")
 
 
@@ -168,7 +170,9 @@ async def chat_query(
     elif intent.kind == "equipment":
         result = load_equipment_report(session, intent.last_shifts, intent.area)
     else:
-        records = load_recent_production_records(session, intent.last_shifts)
+        records = load_recent_production_records(session, intent.last_shifts, shift_type=intent.shift_type)
+        if intent.area:
+            records = [record for record in records if record.area == intent.area]
         result = build_overview(records, intent.last_shifts, data_source="postgresql")
 
     answer = await explain_result(request.message, result)

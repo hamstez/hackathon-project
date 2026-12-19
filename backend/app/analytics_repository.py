@@ -18,20 +18,31 @@ from backend.app.models import (
 
 
 def load_recent_production_records(
-    session: Session, last_shifts: int, *, shift_ids: list[int] | None = None
+    session: Session, last_shifts: int, *, shift_ids: list[int] | None = None, shift_type: str | None = None
 ) -> list[ProductionRecord]:
     """Возвращает почасовые факты, сведённые к участку и смене.
 
     План, годный выпуск и брак предварительно агрегируются отдельно по станку и
     смене: так несколько причин брака не размножают суммы плана и выпуска при JOIN.
     """
-    recent_shift_ids = shift_ids if shift_ids is not None else list(
-        session.scalars(
-            select(Shift.id)
-            .order_by(Shift.work_date.desc(), Shift.shift_number.desc())
-            .limit(last_shifts)
-        )
-    )
+    if shift_ids is not None:
+        recent_shift_ids = shift_ids
+    elif shift_type:
+        from zoneinfo import ZoneInfo
+        local_zone = ZoneInfo("Europe/Moscow")
+        ordered = session.scalars(select(Shift).order_by(Shift.work_date.desc(), Shift.shift_number.desc()))
+        recent_shift_ids = []
+        for shift in ordered:
+            hour = shift.starts_at.astimezone(local_zone).hour
+            is_night = hour >= 22 or hour < 6
+            if is_night == (shift_type == "night"):
+                recent_shift_ids.append(shift.id)
+                if len(recent_shift_ids) >= last_shifts:
+                    break
+    else:
+        recent_shift_ids = list(session.scalars(
+            select(Shift.id).order_by(Shift.work_date.desc(), Shift.shift_number.desc()).limit(last_shifts)
+        ))
     if not recent_shift_ids:
         return []
 
