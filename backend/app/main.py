@@ -53,9 +53,11 @@ def health_check(session: Session = Depends(get_session)) -> dict[str, str]:
 def analytics_overview(
     shift_type: Literal["day", "night"] | None = Query(default=None),
     last_shifts: int = Query(default=5, ge=1, le=30, description="Число последних смен"),
+    line: str | None = Query(default=None, min_length=1, max_length=120),
+    machine: str | None = Query(default=None, min_length=1, max_length=40),
     session: Session = Depends(get_session),
 ) -> dict:
-    records = load_recent_production_records(session, last_shifts, shift_type=shift_type)
+    records = load_recent_production_records(session, last_shifts, shift_type=shift_type, line_name=line, machine_code=machine)
     return build_overview(records, last_shifts, data_source="postgresql")
 
 
@@ -63,9 +65,11 @@ def analytics_overview(
 def period_comparison(
     last_shifts: int = Query(default=5, ge=1, le=30),
     shift_type: Literal["day", "night"] | None = Query(default=None),
+    line: str | None = Query(default=None, min_length=1, max_length=120),
+    machine: str | None = Query(default=None, min_length=1, max_length=40),
     session: Session = Depends(get_session),
 ) -> dict:
-    return compare_periods(load_recent_production_records(session, last_shifts * 2, shift_type=shift_type), last_shifts)
+    return compare_periods(load_recent_production_records(session, last_shifts * 2, shift_type=shift_type, line_name=line, machine_code=machine), last_shifts)
 
 
 @app.get(
@@ -77,12 +81,14 @@ def hourly_trend(
     last_shifts: int = Query(default=5, ge=1, le=30, description="Число последних смен"),
     area: str | None = Query(default=None, min_length=1, max_length=120),
     shift_type: Literal["day", "night"] | None = Query(default=None),
+    line: str | None = Query(default=None, min_length=1, max_length=120),
+    machine: str | None = Query(default=None, min_length=1, max_length=40),
     session: Session = Depends(get_session),
 ) -> dict:
     return {
         "last_shifts": last_shifts,
         "area": area,
-        "points": load_hourly_trend(session, last_shifts, area, shift_type),
+        "points": load_hourly_trend(session, last_shifts, area, shift_type, line, machine),
     }
 
 
@@ -96,9 +102,11 @@ def downtime_report(
     area: str | None = Query(default=None, min_length=1, max_length=120),
     min_minutes: float = Query(default=0, ge=0),
     shift_type: Literal["day", "night"] | None = Query(default=None),
+    line: str | None = Query(default=None, min_length=1, max_length=120),
+    machine: str | None = Query(default=None, min_length=1, max_length=40),
     session: Session = Depends(get_session),
 ) -> dict:
-    report = load_downtime_report(session, last_shifts, area, shift_type)
+    report = load_downtime_report(session, last_shifts, area, shift_type, line, machine)
     if min_minutes:
         report["events"] = [event for event in report["events"] if event["duration_minutes"] > min_minutes]
     return report
@@ -113,9 +121,11 @@ def equipment_report(
     last_shifts: int = Query(default=5, ge=1, le=30, description="Число последних смен"),
     area: str | None = Query(default=None, min_length=1, max_length=120),
     shift_type: Literal["day", "night"] | None = Query(default=None),
+    line: str | None = Query(default=None, min_length=1, max_length=120),
+    machine: str | None = Query(default=None, min_length=1, max_length=40),
     session: Session = Depends(get_session),
 ) -> dict:
-    return load_equipment_report(session, last_shifts, area, shift_type)
+    return load_equipment_report(session, last_shifts, area, shift_type, line, machine)
 
 
 @app.get("/api/v1/analytics/machine-defects", response_model=MachineDefectRanking, tags=["Аналитика"])
@@ -123,9 +133,11 @@ def machine_defects(
     last_shifts: int = Query(default=5, ge=1, le=30),
     area: str | None = Query(default=None, min_length=1, max_length=120),
     shift_type: Literal["day", "night"] | None = Query(default=None),
+    line: str | None = Query(default=None, min_length=1, max_length=120),
+    machine: str | None = Query(default=None, min_length=1, max_length=40),
     session: Session = Depends(get_session),
 ) -> dict:
-    return load_machine_defect_ranking(session, last_shifts, area, shift_type)
+    return load_machine_defect_ranking(session, last_shifts, area, shift_type, line, machine)
 
 
 @app.get("/api/v1/analytics/week-comparison", response_model=WeekComparison, tags=["Аналитика"])
