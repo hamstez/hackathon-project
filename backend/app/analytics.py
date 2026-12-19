@@ -74,6 +74,22 @@ def build_overview(
             "defect_rate_percent": _percentage(total_defects, total_good + total_defects),
         },
         "areas": areas,
+        "shift_areas": sorted(
+            (
+                {
+                    "shift": row.shift,
+                    "work_date": row.work_date,
+                    "area": row.area,
+                    "planned_qty": row.planned_qty,
+                    "good_qty": row.good_qty,
+                    "defect_qty": row.defect_qty,
+                    "plan_deviation_percent": _percentage(row.good_qty - row.planned_qty, row.planned_qty),
+                    "defect_rate_percent": _percentage(row.defect_qty, row.good_qty + row.defect_qty),
+                }
+                for row in selected
+            ),
+            key=lambda row: (row["plan_deviation_percent"] is None, row["plan_deviation_percent"] or 0),
+        ),
         "insight": (
             {
                 "type": "largest_plan_gap",

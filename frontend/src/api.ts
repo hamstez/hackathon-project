@@ -18,6 +18,7 @@ export type Overview = {
   }
   totals: Metrics
   areas: AreaMetric[]
+  shift_areas: (AreaMetric & { shift: number; work_date: string })[]
   insight: {
     type: string
     area: string

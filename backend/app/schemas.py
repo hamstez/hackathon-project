@@ -27,6 +27,11 @@ class AreaMetricResponse(TotalsResponse):
     area: str
 
 
+class ShiftAreaResponse(AreaMetricResponse):
+    shift: int
+    work_date: date
+
+
 class InsightResponse(ApiModel):
     type: Literal["largest_plan_gap"]
     area: str
@@ -37,6 +42,7 @@ class OverviewResponse(ApiModel):
     period: PeriodResponse
     totals: TotalsResponse
     areas: list[AreaMetricResponse]
+    shift_areas: list[ShiftAreaResponse] = Field(default_factory=list)
     insight: InsightResponse | None
     data_source: Literal["demo", "postgresql"]
 

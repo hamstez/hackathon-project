@@ -179,6 +179,17 @@ function Dashboard() {
               </CardContent>
             </Card>
 
+            <Card className="panel table-panel">
+              <CardContent sx={{ p: 0 }}>
+                <Box className="panel-title-row"><Box><Typography variant="h6">Смены и участки</Typography><Typography variant="body2" color="text.secondary">По возрастанию отклонения от плана</Typography></Box></Box>
+                <Box sx={{ overflowX: 'auto' }}>
+                  <Table><TableHead><TableRow><TableCell>Дата</TableCell><TableCell>Смена</TableCell><TableCell>Участок</TableCell><TableCell align="right">План</TableCell><TableCell align="right">Факт</TableCell><TableCell align="right">Отклонение</TableCell><TableCell align="right">Брак</TableCell><TableCell align="right">Доля брака</TableCell></TableRow></TableHead>
+                    <TableBody>{(overview?.shift_areas ?? []).map((row) => <TableRow key={`${row.work_date}-${row.shift}-${row.area}`} hover><TableCell>{row.work_date}</TableCell><TableCell>{row.shift}</TableCell><TableCell>{row.area}</TableCell><TableCell align="right">{number(row.planned_qty)}</TableCell><TableCell align="right">{number(row.good_qty)}</TableCell><TableCell align="right">{percent(row.plan_deviation_percent)}</TableCell><TableCell align="right">{number(row.defect_qty)}</TableCell><TableCell align="right">{percent(row.defect_rate_percent)}</TableCell></TableRow>)}</TableBody>
+                  </Table>
+                </Box>
+              </CardContent>
+            </Card>
+
             <Box className="operations-grid">
               <Card className="panel table-panel">
                 <CardContent sx={{ p: 0 }}>
