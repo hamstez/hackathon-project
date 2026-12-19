@@ -102,7 +102,7 @@ export type Diagnostics = {
 export type ChatReply = {
   answer: string
   intent: {
-    kind: 'overview' | 'hourly_trend' | 'downtime' | 'equipment' | 'comparison' | 'machine_defects' | 'week_comparison' | 'diagnostics' | 'unsupported'
+    kind: 'overview' | 'hourly_trend' | 'downtime' | 'equipment' | 'comparison' | 'machine_defects' | 'week_comparison' | 'diagnostics' | 'orders' | 'unsupported'
     last_shifts: number
     shift_type: 'day' | 'night' | null
     min_downtime_minutes: number
@@ -110,7 +110,7 @@ export type ChatReply = {
     needs_clarification: boolean
     clarification_question: string | null
   } | null
-  result: Overview | HourlyTrend | DowntimeReport | EquipmentReport | Comparison | MachineDefectRanking | WeekComparison | Diagnostics | null
+  result: { orders: { order_number: string; status: string; good_qty: number }[] } | Overview | HourlyTrend | DowntimeReport | EquipmentReport | Comparison | MachineDefectRanking | WeekComparison | Diagnostics | null
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {

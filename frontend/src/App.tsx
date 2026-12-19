@@ -24,6 +24,7 @@ import {
 } from '@mui/material'
 import { api, type Diagnostics, type ChatReply, type Comparison, type DowntimeReport, type EquipmentReport, type HourlyPoint, type Overview } from './api'
 import { TrendChart } from './TrendChart'
+import { ReportResult, ShiftBars } from './ReportResult'
 
 const shiftsOptions = [5, 10, 15, 30]
 const number = (value: number) => new Intl.NumberFormat('ru-RU').format(value)
@@ -274,6 +275,7 @@ function Dashboard() {
 
             <Card className="panel table-panel">
               <CardContent sx={{ p: 0 }}>
+                <ShiftBars rows={overview?.shift_areas ?? []} />
                 <Box className="panel-title-row"><Box><Typography variant="h6">Смены и участки</Typography><Typography variant="body2" color="text.secondary">По возрастанию отклонения от плана</Typography></Box></Box>
                 <Box sx={{ overflowX: 'auto' }}>
                   <details open className="collapsible-table"><summary>Показать / свернуть таблицу</summary><Table><TableHead><TableRow><TableCell>Дата</TableCell><TableCell>Смена</TableCell><TableCell>Участок</TableCell><TableCell align="right">План</TableCell><TableCell align="right">Факт</TableCell><TableCell align="right">Отклонение</TableCell><TableCell align="right">Брак</TableCell><TableCell align="right">Доля брака</TableCell></TableRow></TableHead>
@@ -361,10 +363,11 @@ function Dashboard() {
                 </Box>
                 {previousIntent && <Button size="small" onClick={() => { setPreviousIntent(null); setChatReply(null) }}>Начать новый диалог</Button>}
                 {chatError && <Alert severity="error" sx={{ mt: 2 }}>{chatError}</Alert>}
-                {chatReply && <Paper variant="outlined" className="answer-card"><Typography variant="body1">{chatReply.answer}</Typography>{chatReply.intent && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>Запрос: {({ overview: 'сводка', hourly_trend: 'почасовая динамика', downtime: 'анализ простоев', equipment: 'загрузка оборудования', comparison: 'сравнение периодов', machine_defects: 'рейтинг станков по браку', week_comparison: 'сравнение недель', diagnostics: 'диагностика отклонений', unsupported: 'вне аналитики' })[chatReply.intent.kind]} · {chatReply.intent.last_shifts} смен{chatReply.intent.area ? ` · ${chatReply.intent.area}` : ''}</Typography>}</Paper>}
+                {chatReply && <Paper variant="outlined" className="answer-card"><Typography variant="body1">{chatReply.answer}</Typography>{chatReply.intent && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>Запрос: {({ overview: 'сводка', hourly_trend: 'почасовая динамика', downtime: 'анализ простоев', equipment: 'загрузка оборудования', comparison: 'сравнение периодов', machine_defects: 'рейтинг станков по браку', week_comparison: 'сравнение недель', diagnostics: 'диагностика отклонений', orders: 'заказы', unsupported: 'вне аналитики' })[chatReply.intent.kind]} · {chatReply.intent.last_shifts} смен{chatReply.intent.area ? ` · ${chatReply.intent.area}` : ''}</Typography>}</Paper>}
                 {chatReply?.intent?.kind === 'downtime' && chatReply.intent.min_downtime_minutes > 0 && (
                   <Typography variant="caption">Длительность больше {number(chatReply.intent.min_downtime_minutes)} мин</Typography>
                 )}
+                {chatReply && <ReportResult reply={chatReply} />}
                 {chatReply?.intent?.kind === 'week_comparison' && chatReply.result && 'changes' in chatReply.result && 'current' in chatReply.result && (
                   <Box sx={{ mt: 2 }}>
                     {chatReply.result.current && chatReply.result.previous ? (

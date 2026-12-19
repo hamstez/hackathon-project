@@ -41,7 +41,7 @@ export function TrendChart({ points, events }: Props) {
         axisLabel: { color: '#8792a2' },
       },
       series: [
-        { name: 'План', type: 'line', smooth: true, symbol: 'none', data: points.map((point) => point.planned_qty), lineStyle: { width: 2, type: 'dashed' } },
+        { name: 'План', type: 'line', smooth: true, symbol: 'none', data: points.map((point) => point.planned_qty), areaStyle: { opacity: 0.10 }, lineStyle: { width: 2, type: 'dashed' } },
         { name: 'Факт', type: 'line', smooth: true, symbol: 'circle', symbolSize: 5, data: points.map((point) => point.good_qty), lineStyle: { width: 3 }, areaStyle: { opacity: 0.08 }, markPoint: { symbol: 'pin', symbolSize: 38, itemStyle: { color: '#d58b55' }, label: { color: '#fff', fontSize: 9 }, data: downtimeMarks } },
         { name: 'Брак', type: 'line', smooth: true, symbol: 'none', data: points.map((point) => point.defect_qty), lineStyle: { width: 2 } },
       ],
