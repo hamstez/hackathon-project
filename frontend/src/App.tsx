@@ -74,13 +74,13 @@ function Dashboard() {
     api.diagnostics(shifts, shiftType).then((data) => active && setDiagnostics(data))
       .catch(() => active && setDiagnostics(null))
     return () => { active = false }
-  }, [shifts, shiftType])
+  }, [shifts, shiftType, reportLine, reportMachine])
 
   useEffect(() => {
     let active = true
     setLoading(true)
     setError('')
-    api.overview(shifts, shiftType)
+    api.overview(shifts, shiftType, reportLine, reportMachine)
       .then((data) => {
         if (!active) return
         setOverview(data)
@@ -109,19 +109,19 @@ function Dashboard() {
 
   useEffect(() => {
     let active = true
-    api.downtime(shifts, minDowntime, shiftType).then((data) => active && setDowntime(data)).catch(() => active && setDowntime(null))
+    api.downtime(shifts, minDowntime, shiftType, reportLine, reportMachine).then((data) => active && setDowntime(data)).catch(() => active && setDowntime(null))
     api.equipment(shifts, shiftType).then((data) => active && setEquipment(data)).catch(() => active && setEquipment(null))
     return () => { active = false }
-  }, [shifts, minDowntime, shiftType])
+  }, [shifts, minDowntime, shiftType, reportLine, reportMachine])
 
   useEffect(() => {
     if (!area) return
     let active = true
-    api.trend(shifts, area, shiftType)
+    api.trend(shifts, area, shiftType, reportLine, reportMachine)
       .then((data) => active && setPoints(data.points))
       .catch((reason: Error) => active && setError(reason.message))
     return () => { active = false }
-  }, [shifts, area, shiftType])
+  }, [shifts, area, shiftType, reportLine, reportMachine])
 
   const dateRange = useMemo(() => {
     const from = overview?.period.from
