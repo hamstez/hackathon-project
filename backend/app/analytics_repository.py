@@ -540,11 +540,11 @@ def load_week_comparison(session: Session) -> dict:
     return {"current": current, "previous": previous, "changes": changes}
 
 
-def load_diagnostics(session: Session, last_shifts: int) -> list[dict]:
+def load_diagnostics(session: Session, last_shifts: int, shift_type: str | None = None) -> list[dict]:
     from backend.app.analytics import build_overview
-    overview = build_overview(load_recent_production_records(session, last_shifts), last_shifts)
-    downtime = load_downtime_report(session, last_shifts)
-    shift_ids = [shift.id for shift in _latest_shifts(session, last_shifts)]
+    overview = build_overview(load_recent_production_records(session, last_shifts, shift_type=shift_type), last_shifts)
+    downtime = load_downtime_report(session, last_shifts, shift_type=shift_type)
+    shift_ids = [shift.id for shift in _latest_shifts(session, last_shifts, shift_type)]
     defect_rows = session.execute(
         select(Area.name.label("area"), DefectReason.name.label("reason"),
                func.sum(DefectFactHourly.defect_qty).label("quantity"))

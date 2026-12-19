@@ -71,10 +71,10 @@ function Dashboard() {
 
   useEffect(() => {
     let active = true
-    api.diagnostics(shifts).then((data) => active && setDiagnostics(data))
+    api.diagnostics(shifts, shiftType).then((data) => active && setDiagnostics(data))
       .catch(() => active && setDiagnostics(null))
     return () => { active = false }
-  }, [shifts])
+  }, [shifts, shiftType])
 
   useEffect(() => {
     let active = true
@@ -95,7 +95,7 @@ function Dashboard() {
     let active = true
     setComparison(null)
     setComparisonError('')
-    api.comparison(shifts).then((data) => active && setComparison(data))
+    api.comparison(shifts, shiftType).then((data) => active && setComparison(data))
       .catch((reason: Error) => active && setComparisonError(reason.message))
     return () => { active = false }
   }, [shifts, shiftType])

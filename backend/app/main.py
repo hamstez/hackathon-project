@@ -62,9 +62,10 @@ def analytics_overview(
 @app.get("/api/v1/analytics/comparison", response_model=ComparisonResponse, tags=["Аналитика"])
 def period_comparison(
     last_shifts: int = Query(default=5, ge=1, le=30),
+    shift_type: Literal["day", "night"] | None = Query(default=None),
     session: Session = Depends(get_session),
 ) -> dict:
-    return compare_periods(load_recent_production_records(session, last_shifts * 2), last_shifts)
+    return compare_periods(load_recent_production_records(session, last_shifts * 2, shift_type=shift_type), last_shifts)
 
 
 @app.get(
@@ -133,8 +134,12 @@ def week_comparison(session: Session = Depends(get_session)) -> dict:
 
 
 @app.get("/api/v1/analytics/diagnostics", response_model=DiagnosticsResponse, tags=["Аналитика"])
-def diagnostics(last_shifts: int = Query(default=5, ge=1, le=30), session: Session = Depends(get_session)) -> dict:
-    return {"diagnostics": load_diagnostics(session, last_shifts)}
+def diagnostics(
+    last_shifts: int = Query(default=5, ge=1, le=30),
+    shift_type: Literal["day", "night"] | None = Query(default=None),
+    session: Session = Depends(get_session),
+) -> dict:
+    return {"diagnostics": load_diagnostics(session, last_shifts, shift_type)}
 
 
 @app.post(
@@ -174,10 +179,10 @@ async def chat_query(
             "result": None,
         }
 
-    if intent.shift_type and intent.kind not in ("overview", "hourly_trend", "downtime", "equipment", "machine_defects"):
+    if intent.shift_type and intent.kind not in ("overview", "hourly_trend", "downtime", "equipment", "machine_defects", "diagnostics", "comparison"):
         return {"answer": "Для этого отчёта фильтр типа смены пока недоступен.", "intent": intent, "result": None}
     if intent.kind == "diagnostics":
-        result = {"diagnostics": load_diagnostics(session, intent.last_shifts)}
+        result = {"diagnostics": load_diagnostics(session, intent.last_shifts, intent.shift_type)}
         if intent.area:
             result["diagnostics"] = [row for row in result["diagnostics"] if row["area"] == intent.area]
     elif intent.kind == "week_comparison":
@@ -185,7 +190,7 @@ async def chat_query(
     elif intent.kind == "machine_defects":
         result = load_machine_defect_ranking(session, intent.last_shifts, intent.area, intent.shift_type)
     elif intent.kind == "comparison":
-        result = compare_periods(load_recent_production_records(session, intent.last_shifts * 2), intent.last_shifts)
+        result = compare_periods(load_recent_production_records(session, intent.last_shifts * 2, shift_type=intent.shift_type), intent.last_shifts)
     elif intent.kind == "hourly_trend":
         result = {
             "last_shifts": intent.last_shifts,
