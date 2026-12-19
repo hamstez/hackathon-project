@@ -83,76 +83,77 @@ def seed_demo_data() -> None:
 
         for shift_index in range(30):
             work_date = date(2026, 10, 30) + timedelta(days=shift_index)
-            start_at = datetime.combine(work_date, time(8), tzinfo=MOSCOW)
-            end_at = start_at + timedelta(hours=8)
-            shift = _get_or_create(
-                session,
-                Shift,
-                {"work_date": work_date, "shift_number": 1},
-                starts_at=start_at,
-                ends_at=end_at,
-            )
+            for shift_number, start_time in ((1, time(8)), (2, time(22))):
+                start_at = datetime.combine(work_date, start_time, tzinfo=MOSCOW)
+                end_at = start_at + timedelta(hours=8)
+                shift = _get_or_create(
+                    session,
+                    Shift,
+                    {"work_date": work_date, "shift_number": shift_number},
+                    starts_at=start_at,
+                    ends_at=end_at,
+                )
 
-            cycle = shift_index // 5
-            pattern_index = shift_index % 5
-            for area_index, area_name in enumerate(machines):
-                machine = machines[area_name]
-                planned, good_pattern, defect_pattern = AREA_PATTERNS[area_name]
-                adjustment = (cycle * 7 + area_index * 3) % 17 - 8
-                defect_adjustment = (cycle * 5 + area_index * 2) % 11 - 5
-                good = max(0, good_pattern[pattern_index] + adjustment)
-                defective = max(0, defect_pattern[pattern_index] + defect_adjustment)
-                defect_reason = defect_setup if area_name == "Участок C" else defect_wear
-                hourly_plan = _distribute_by_hour(planned, shift_index, area_index)
-                hourly_good = _distribute_by_hour(good, shift_index, area_index)
-                hourly_defects = _distribute_by_hour(defective, shift_index, area_index)
-                for hour_index, hour_start in enumerate(
-                    start_at + timedelta(hours=index) for index in range(8)
-                ):
-                    _get_or_create(
-                        session,
-                        ProductionPlanHourly,
-                        {
-                            "shift_id": shift.id,
-                            "machine_id": machine.id,
-                            "hour_start": hour_start,
-                        },
-                        planned_qty=hourly_plan[hour_index],
-                    )
-                    _get_or_create(
-                        session,
-                        ProductionFactHourly,
-                        {
-                            "shift_id": shift.id,
-                            "machine_id": machine.id,
-                            "hour_start": hour_start,
-                        },
-                        order_id=order.id,
-                        good_qty=hourly_good[hour_index],
-                        runtime_minutes=52 if area_name != "Участок C" else 43,
-                    )
-                    _get_or_create(
-                        session,
-                        DefectFactHourly,
-                        {
-                            "shift_id": shift.id,
-                            "machine_id": machine.id,
-                            "hour_start": hour_start,
-                            "reason_id": defect_reason.id,
-                        },
-                        defect_qty=hourly_defects[hour_index],
-                    )
+                cycle = shift_index // 5
+                pattern_index = shift_index % 5
+                for area_index, area_name in enumerate(machines):
+                    machine = machines[area_name]
+                    planned, good_pattern, defect_pattern = AREA_PATTERNS[area_name]
+                    adjustment = (cycle * 7 + area_index * 3) % 17 - 8
+                    defect_adjustment = (cycle * 5 + area_index * 2) % 11 - 5
+                    good = max(0, good_pattern[pattern_index] + adjustment)
+                    defective = max(0, defect_pattern[pattern_index] + defect_adjustment)
+                    defect_reason = defect_setup if area_name == "Участок C" else defect_wear
+                    hourly_plan = _distribute_by_hour(planned, shift_index, area_index)
+                    hourly_good = _distribute_by_hour(good, shift_index, area_index)
+                    hourly_defects = _distribute_by_hour(defective, shift_index, area_index)
+                    for hour_index, hour_start in enumerate(
+                        start_at + timedelta(hours=index) for index in range(8)
+                    ):
+                        _get_or_create(
+                            session,
+                            ProductionPlanHourly,
+                            {
+                                "shift_id": shift.id,
+                                "machine_id": machine.id,
+                                "hour_start": hour_start,
+                            },
+                            planned_qty=hourly_plan[hour_index],
+                        )
+                        _get_or_create(
+                            session,
+                            ProductionFactHourly,
+                            {
+                                "shift_id": shift.id,
+                                "machine_id": machine.id,
+                                "hour_start": hour_start,
+                            },
+                            order_id=order.id,
+                            good_qty=hourly_good[hour_index],
+                            runtime_minutes=52 if area_name != "Участок C" else 43,
+                        )
+                        _get_or_create(
+                            session,
+                            DefectFactHourly,
+                            {
+                                "shift_id": shift.id,
+                                "machine_id": machine.id,
+                                "hour_start": hour_start,
+                                "reason_id": defect_reason.id,
+                            },
+                            defect_qty=hourly_defects[hour_index],
+                        )
 
-            machine_c = machines["Участок C"]
-            downtime_start = start_at + timedelta(hours=3, minutes=10)
-            reason = downtime_material if shift_index in (1, 3, 4) else downtime_setup
-            _get_or_create(
-                session,
-                DowntimeEvent,
-                {"machine_id": machine_c.id, "starts_at": downtime_start},
-                ends_at=downtime_start + timedelta(minutes=35 + shift_index * 5),
-                reason_id=reason.id,
-            )
+                machine_c = machines["Участок C"]
+                downtime_start = start_at + timedelta(hours=3, minutes=10)
+                reason = downtime_material if shift_index in (1, 3, 4) else downtime_setup
+                _get_or_create(
+                    session,
+                    DowntimeEvent,
+                    {"machine_id": machine_c.id, "starts_at": downtime_start},
+                    ends_at=downtime_start + timedelta(minutes=35 + shift_index * 5),
+                    reason_id=reason.id,
+                )
 
 
 def main() -> None:

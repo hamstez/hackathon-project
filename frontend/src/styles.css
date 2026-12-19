@@ -35,3 +35,5 @@ body { margin: 0; min-width: 360px; background: #f3f5f8; }
 @media (max-width: 900px) { .operations-grid { grid-template-columns: 1fr; gap: 0; } }
 @media (max-width: 760px) { .topbar { height: 58px; padding-inline: 16px; } .page-content { padding: 24px 15px 34px; } .metric-grid { gap: 9px; } .metric-card .MuiCardContent { padding: 15px!important; } .metric-card .MuiTypography-h5 { font-size: 20px; } .chart-panel .MuiCardContent { min-height: unset; } }
 @media (max-width: 520px) { .metric-grid { grid-template-columns: 1fr; } }
+
+.collapsible-table > summary { cursor: pointer; color: #64748b; font-size: 12px; padding: 8px 16px; }

@@ -218,11 +218,11 @@ function Dashboard() {
                 <Box className="panel-title-row"><Box><Typography variant="h6">Сравнение периодов</Typography><Typography variant="body2" color="text.secondary">Последние смены и предыдущие {shifts} смен</Typography></Box></Box>
                 {comparisonError && <Alert severity="error">{comparisonError}</Alert>}
                 {comparison && (comparison.comparable ? <Box sx={{ overflowX: 'auto' }}>
-                  <Table><TableHead><TableRow><TableCell>Показатель</TableCell><TableCell align="right">Ранее</TableCell><TableCell align="right">Сейчас</TableCell><TableCell align="right">Изменение</TableCell></TableRow></TableHead>
+                  <details open className="collapsible-table"><summary>Показать / свернуть таблицу</summary><Table><TableHead><TableRow><TableCell>Показатель</TableCell><TableCell align="right">Ранее</TableCell><TableCell align="right">Сейчас</TableCell><TableCell align="right">Изменение</TableCell></TableRow></TableHead>
                     <TableBody>{([['План', 'planned_qty'], ['Годный выпуск', 'good_qty'], ['Брак', 'defect_qty']] as const).map(([label, key]) => <TableRow key={key}><TableCell>{label}</TableCell><TableCell align="right">{number(comparison.previous.totals[key])}</TableCell><TableCell align="right">{number(comparison.current.totals[key])}</TableCell><TableCell align="right">{percent(comparison.changes[key])}</TableCell></TableRow>)}
                       <TableRow><TableCell>Доля брака</TableCell><TableCell align="right">{percent(comparison.previous.totals.defect_rate_percent)}</TableCell><TableCell align="right">{percent(comparison.current.totals.defect_rate_percent)}</TableCell><TableCell align="right">{comparison.changes.defect_rate_percent ?? '—'} п.п.</TableCell></TableRow>
                     </TableBody>
-                  </Table>
+                  </Table></details>
                 </Box> : <Box className="empty-report">Недостаточно смен для сравнения двух равных периодов.</Box>)}
               </CardContent>
             </Card>
@@ -231,7 +231,7 @@ function Dashboard() {
               <CardContent sx={{ p: 0 }}>
                 <Box className="panel-title-row"><Box><Typography variant="h6">Показатели участков</Typography><Typography variant="body2" color="text.secondary">Сводные значения за выбранный период</Typography></Box><Chip label={`${overview?.period.included_shifts ?? 0} смен`} size="small" /></Box>
                 <Box sx={{ overflowX: 'auto' }}>
-                  <Table size="medium">
+                  <details open className="collapsible-table"><summary>Показать / свернуть таблицу</summary><Table size="medium">
                     <TableHead><TableRow><TableCell>Участок</TableCell><TableCell align="right">План, шт.</TableCell><TableCell align="right">Годный выпуск</TableCell><TableCell align="right">Отклонение</TableCell><TableCell align="right">Брак</TableCell><TableCell align="right">Доля брака</TableCell></TableRow></TableHead>
                     <TableBody>{(overview?.areas ?? []).map((item) => <TableRow key={item.area} hover>
                       <TableCell><Stack direction="row" spacing={1.2} sx={{ alignItems: 'center' }}><span className={`area-indicator ${item.area === overview?.insight?.area ? 'warning' : ''}`} />{item.area}</Stack></TableCell>
@@ -241,7 +241,7 @@ function Dashboard() {
                       <TableCell align="right">{number(item.defect_qty)}</TableCell>
                       <TableCell align="right">{percent(item.defect_rate_percent)}</TableCell>
                     </TableRow>)}</TableBody>
-                  </Table>
+                  </Table></details>
                 </Box>
               </CardContent>
             </Card>
@@ -250,9 +250,9 @@ function Dashboard() {
               <CardContent sx={{ p: 0 }}>
                 <Box className="panel-title-row"><Box><Typography variant="h6">Смены и участки</Typography><Typography variant="body2" color="text.secondary">По возрастанию отклонения от плана</Typography></Box></Box>
                 <Box sx={{ overflowX: 'auto' }}>
-                  <Table><TableHead><TableRow><TableCell>Дата</TableCell><TableCell>Смена</TableCell><TableCell>Участок</TableCell><TableCell align="right">План</TableCell><TableCell align="right">Факт</TableCell><TableCell align="right">Отклонение</TableCell><TableCell align="right">Брак</TableCell><TableCell align="right">Доля брака</TableCell></TableRow></TableHead>
+                  <details open className="collapsible-table"><summary>Показать / свернуть таблицу</summary><Table><TableHead><TableRow><TableCell>Дата</TableCell><TableCell>Смена</TableCell><TableCell>Участок</TableCell><TableCell align="right">План</TableCell><TableCell align="right">Факт</TableCell><TableCell align="right">Отклонение</TableCell><TableCell align="right">Брак</TableCell><TableCell align="right">Доля брака</TableCell></TableRow></TableHead>
                     <TableBody>{(overview?.shift_areas ?? []).map((row) => <TableRow key={`${row.work_date}-${row.shift}-${row.area}`} hover><TableCell>{row.work_date}</TableCell><TableCell>{row.shift}</TableCell><TableCell>{row.area}</TableCell><TableCell align="right">{number(row.planned_qty)}</TableCell><TableCell align="right">{number(row.good_qty)}</TableCell><TableCell align="right">{percent(row.plan_deviation_percent)}</TableCell><TableCell align="right">{number(row.defect_qty)}</TableCell><TableCell align="right">{percent(row.defect_rate_percent)}</TableCell></TableRow>)}</TableBody>
-                  </Table>
+                  </Table></details>
                 </Box>
               </CardContent>
             </Card>
@@ -285,9 +285,9 @@ function Dashboard() {
                     </FormControl>
                   </Box>
                   <Box sx={{ overflowX: 'auto' }}>
-                    <Table size="medium"><TableHead><TableRow><TableCell>Участок</TableCell><TableCell>Станок</TableCell><TableCell>Причина</TableCell><TableCell>Дата</TableCell><TableCell align="right">Минуты</TableCell></TableRow></TableHead>
+                    <details open className="collapsible-table"><summary>Показать / свернуть таблицу</summary><Table size="medium"><TableHead><TableRow><TableCell>Участок</TableCell><TableCell>Станок</TableCell><TableCell>Причина</TableCell><TableCell>Дата</TableCell><TableCell align="right">Минуты</TableCell></TableRow></TableHead>
                       <TableBody>{(downtime?.events ?? []).filter((event) => (!reportLine || event.line === reportLine) && (!reportMachine || event.machine_code === reportMachine)).slice(0, 8).map((event, index) => <TableRow key={`${event.machine_code}-${event.starts_at}-${index}`} hover><TableCell>{event.area}</TableCell><TableCell>{event.machine_name}</TableCell><TableCell>{event.reason}</TableCell><TableCell>{new Date(event.work_date).toLocaleDateString('ru-RU')}</TableCell><TableCell align="right">{number(event.duration_minutes)}</TableCell></TableRow>)}</TableBody>
-                    </Table>
+                    </Table></details>
                     {downtime?.events.length === 0 && <Box className="empty-report">За выбранный период простоев нет.</Box>}
                   </Box>
                 </CardContent>
@@ -297,9 +297,9 @@ function Dashboard() {
                 <CardContent sx={{ p: 0 }}>
                   <Box className="panel-title-row"><Box><Typography variant="h6">Оборудование</Typography><Typography variant="body2" color="text.secondary">Загрузка и доступность станков</Typography></Box><Chip label={`${equipment?.equipment.length ?? 0} станка`} size="small" /></Box>
                   <Box sx={{ overflowX: 'auto' }}>
-                    <Table size="medium"><TableHead><TableRow><TableCell>Участок</TableCell><TableCell>Станок</TableCell><TableCell align="right">Загрузка</TableCell><TableCell align="right">Доступность</TableCell><TableCell align="right">Простой, мин</TableCell></TableRow></TableHead>
+                    <details open className="collapsible-table"><summary>Показать / свернуть таблицу</summary><Table size="medium"><TableHead><TableRow><TableCell>Участок</TableCell><TableCell>Станок</TableCell><TableCell align="right">Загрузка</TableCell><TableCell align="right">Доступность</TableCell><TableCell align="right">Простой, мин</TableCell></TableRow></TableHead>
                       <TableBody>{(equipment?.equipment ?? []).filter((item) => (!reportLine || item.line === reportLine) && (!reportMachine || item.machine_code === reportMachine)).map((item) => <TableRow key={item.machine_code} hover><TableCell>{item.area}</TableCell><TableCell>{item.machine_name}</TableCell><TableCell align="right">{percent(item.load_percent)}</TableCell><TableCell align="right">{percent(item.availability_percent)}</TableCell><TableCell align="right">{number(item.downtime_minutes)}</TableCell></TableRow>)}</TableBody>
-                    </Table>
+                    </Table></details>
                     {equipment?.equipment.length === 0 && <Box className="empty-report">Нет данных об оборудовании за выбранный период.</Box>}
                   </Box>
                 </CardContent>
@@ -346,20 +346,20 @@ function Dashboard() {
                         <Typography variant="body2" color="text.secondary">
                           {chatReply.result.previous.from} — {chatReply.result.previous.to} / {chatReply.result.current.from} — {chatReply.result.current.to}
                         </Typography>
-                        <Table><TableHead><TableRow><TableCell>Показатель</TableCell><TableCell align="right">Прошлая неделя</TableCell><TableCell align="right">Текущая неделя</TableCell></TableRow></TableHead>
+                        <details open className="collapsible-table"><summary>Показать / свернуть таблицу</summary><Table><TableHead><TableRow><TableCell>Показатель</TableCell><TableCell align="right">Прошлая неделя</TableCell><TableCell align="right">Текущая неделя</TableCell></TableRow></TableHead>
                           <TableBody>{([['План', 'planned_qty'], ['Выпуск', 'good_qty'], ['Брак', 'defect_qty']] as const).map(([label, key]) => (
                             <TableRow key={key}><TableCell>{label}</TableCell><TableCell align="right">{number(chatReply.result && 'previous' in chatReply.result ? chatReply.result.previous?.totals[key] ?? 0 : 0)}</TableCell><TableCell align="right">{number(chatReply.result && 'current' in chatReply.result ? chatReply.result.current?.totals[key] ?? 0 : 0)}</TableCell></TableRow>
                           ))}</TableBody>
-                        </Table>
+                        </Table></details>
                       </>
                     ) : <Typography>Нет данных для сравнения.</Typography>}
                   </Box>
                 )}
                 {chatReply?.intent?.kind === 'machine_defects' && chatReply.result && 'machines' in chatReply.result && (
                   <Box sx={{ overflowX: 'auto', mt: 2 }}>
-                    <Table><TableHead><TableRow><TableCell>Станок</TableCell><TableCell>Участок</TableCell><TableCell align="right">Брак</TableCell><TableCell align="right">Доля брака</TableCell></TableRow></TableHead>
+                    <details open className="collapsible-table"><summary>Показать / свернуть таблицу</summary><Table><TableHead><TableRow><TableCell>Станок</TableCell><TableCell>Участок</TableCell><TableCell align="right">Брак</TableCell><TableCell align="right">Доля брака</TableCell></TableRow></TableHead>
                       <TableBody>{chatReply.result.machines.map((machine) => <TableRow key={machine.machine_code}><TableCell>{machine.machine_name}</TableCell><TableCell>{machine.area}</TableCell><TableCell align="right">{number(machine.defect_qty)}</TableCell><TableCell align="right">{percent(machine.defect_rate_percent)}</TableCell></TableRow>)}</TableBody>
-                    </Table>
+                    </Table></details>
                   </Box>
                 )}
               </CardContent>
