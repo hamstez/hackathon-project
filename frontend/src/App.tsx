@@ -22,7 +22,7 @@ import {
   TextField,
   Typography,
 } from '@mui/material'
-import { api, type ChatReply, type DowntimeReport, type EquipmentReport, type HourlyPoint, type Overview } from './api'
+import { api, type ChatReply, type Comparison, type DowntimeReport, type EquipmentReport, type HourlyPoint, type Overview } from './api'
 import { TrendChart } from './TrendChart'
 
 const shiftsOptions = [5, 10, 15, 30]
@@ -51,14 +51,18 @@ function Dashboard() {
   const [area, setArea] = useState('')
   const [overview, setOverview] = useState<Overview | null>(null)
   const [points, setPoints] = useState<HourlyPoint[]>([])
+  const [minDowntime, setMinDowntime] = useState(0)
   const [downtime, setDowntime] = useState<DowntimeReport | null>(null)
   const [equipment, setEquipment] = useState<EquipmentReport | null>(null)
+  const [comparison, setComparison] = useState<Comparison | null>(null)
+  const [comparisonError, setComparisonError] = useState('')
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [question, setQuestion] = useState('')
   const [chatLoading, setChatLoading] = useState(false)
   const [chatReply, setChatReply] = useState<ChatReply | null>(null)
   const [chatError, setChatError] = useState('')
+  const [previousIntent, setPreviousIntent] = useState<ChatReply['intent']>(null)
 
   useEffect(() => {
     let active = true
@@ -77,10 +81,19 @@ function Dashboard() {
 
   useEffect(() => {
     let active = true
-    api.downtime(shifts).then((data) => active && setDowntime(data)).catch(() => active && setDowntime(null))
-    api.equipment(shifts).then((data) => active && setEquipment(data)).catch(() => active && setEquipment(null))
+    setComparison(null)
+    setComparisonError('')
+    api.comparison(shifts).then((data) => active && setComparison(data))
+      .catch((reason: Error) => active && setComparisonError(reason.message))
     return () => { active = false }
   }, [shifts])
+
+  useEffect(() => {
+    let active = true
+    api.downtime(shifts, minDowntime).then((data) => active && setDowntime(data)).catch(() => active && setDowntime(null))
+    api.equipment(shifts).then((data) => active && setEquipment(data)).catch(() => active && setEquipment(null))
+    return () => { active = false }
+  }, [shifts, minDowntime])
 
   useEffect(() => {
     if (!area) return
@@ -106,7 +119,11 @@ function Dashboard() {
     setChatError('')
     setChatReply(null)
     try {
-      setChatReply(await api.ask(question.trim()))
+      const reply = await api.ask(question.trim(), previousIntent)
+      setChatReply(reply)
+      if (reply.intent && reply.intent.kind !== 'unsupported' && !reply.intent.needs_clarification) {
+        setPreviousIntent(reply.intent)
+      }
     } catch (reason) {
       setChatError(reason instanceof Error ? reason.message : 'Не удалось выполнить запрос')
     } finally {
@@ -162,6 +179,20 @@ function Dashboard() {
 
             <Card className="panel table-panel">
               <CardContent sx={{ p: 0 }}>
+                <Box className="panel-title-row"><Box><Typography variant="h6">Сравнение периодов</Typography><Typography variant="body2" color="text.secondary">Последние смены и предыдущие {shifts} смен</Typography></Box></Box>
+                {comparisonError && <Alert severity="error">{comparisonError}</Alert>}
+                {comparison && (comparison.comparable ? <Box sx={{ overflowX: 'auto' }}>
+                  <Table><TableHead><TableRow><TableCell>Показатель</TableCell><TableCell align="right">Ранее</TableCell><TableCell align="right">Сейчас</TableCell><TableCell align="right">Изменение</TableCell></TableRow></TableHead>
+                    <TableBody>{([['План', 'planned_qty'], ['Годный выпуск', 'good_qty'], ['Брак', 'defect_qty']] as const).map(([label, key]) => <TableRow key={key}><TableCell>{label}</TableCell><TableCell align="right">{number(comparison.previous.totals[key])}</TableCell><TableCell align="right">{number(comparison.current.totals[key])}</TableCell><TableCell align="right">{percent(comparison.changes[key])}</TableCell></TableRow>)}
+                      <TableRow><TableCell>Доля брака</TableCell><TableCell align="right">{percent(comparison.previous.totals.defect_rate_percent)}</TableCell><TableCell align="right">{percent(comparison.current.totals.defect_rate_percent)}</TableCell><TableCell align="right">{comparison.changes.defect_rate_percent ?? '—'} п.п.</TableCell></TableRow>
+                    </TableBody>
+                  </Table>
+                </Box> : <Box className="empty-report">Недостаточно смен для сравнения двух равных периодов.</Box>)}
+              </CardContent>
+            </Card>
+
+            <Card className="panel table-panel">
+              <CardContent sx={{ p: 0 }}>
                 <Box className="panel-title-row"><Box><Typography variant="h6">Показатели участков</Typography><Typography variant="body2" color="text.secondary">Сводные значения за выбранный период</Typography></Box><Chip label={`${overview?.period.included_shifts ?? 0} смен`} size="small" /></Box>
                 <Box sx={{ overflowX: 'auto' }}>
                   <Table size="medium">
@@ -194,6 +225,15 @@ function Dashboard() {
               <Card className="panel table-panel">
                 <CardContent sx={{ p: 0 }}>
                   <Box className="panel-title-row"><Box><Typography variant="h6">Простои</Typography><Typography variant="body2" color="text.secondary">События и причины за выбранный период</Typography></Box><Chip label={`${number(downtime?.totals.downtime_minutes ?? 0)} мин`} size="small" /></Box>
+                  <Box sx={{ px: 2, pb: 2 }}>
+                    <FormControl size="small">
+                      <Select<number> value={minDowntime} onChange={(event) => setMinDowntime(Number(event.target.value))} aria-label="Длительность простоя">
+                        <MenuItem value={0}>Все простои</MenuItem>
+                        <MenuItem value={30}>Дольше 30 минут</MenuItem>
+                        <MenuItem value={60}>Дольше 60 минут</MenuItem>
+                      </Select>
+                    </FormControl>
+                  </Box>
                   <Box sx={{ overflowX: 'auto' }}>
                     <Table size="medium"><TableHead><TableRow><TableCell>Участок</TableCell><TableCell>Станок</TableCell><TableCell>Причина</TableCell><TableCell>Дата</TableCell><TableCell align="right">Минуты</TableCell></TableRow></TableHead>
                       <TableBody>{(downtime?.events ?? []).slice(0, 8).map((event, index) => <TableRow key={`${event.machine_code}-${event.starts_at}-${index}`} hover><TableCell>{event.area}</TableCell><TableCell>{event.machine_name}</TableCell><TableCell>{event.reason}</TableCell><TableCell>{new Date(event.work_date).toLocaleDateString('ru-RU')}</TableCell><TableCell align="right">{number(event.duration_minutes)}</TableCell></TableRow>)}</TableBody>
@@ -243,8 +283,16 @@ function Dashboard() {
                     }}
                   />
                 </Box>
+                {previousIntent && <Button size="small" onClick={() => { setPreviousIntent(null); setChatReply(null) }}>Начать новый диалог</Button>}
                 {chatError && <Alert severity="error" sx={{ mt: 2 }}>{chatError}</Alert>}
-                {chatReply && <Paper variant="outlined" className="answer-card"><Typography variant="body1">{chatReply.answer}</Typography>{chatReply.intent && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>Запрос: {({ overview: 'сводка', hourly_trend: 'почасовая динамика', downtime: 'анализ простоев', equipment: 'загрузка оборудования', unsupported: 'вне аналитики' })[chatReply.intent.kind]} · {chatReply.intent.last_shifts} смен{chatReply.intent.area ? ` · ${chatReply.intent.area}` : ''}</Typography>}</Paper>}
+                {chatReply && <Paper variant="outlined" className="answer-card"><Typography variant="body1">{chatReply.answer}</Typography>{chatReply.intent && <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>Запрос: {({ overview: 'сводка', hourly_trend: 'почасовая динамика', downtime: 'анализ простоев', equipment: 'загрузка оборудования', comparison: 'сравнение периодов', machine_defects: 'рейтинг станков по браку', unsupported: 'вне аналитики' })[chatReply.intent.kind]} · {chatReply.intent.last_shifts} смен{chatReply.intent.area ? ` · ${chatReply.intent.area}` : ''}</Typography>}</Paper>}
+                {chatReply?.intent?.kind === 'machine_defects' && chatReply.result && 'machines' in chatReply.result && (
+                  <Box sx={{ overflowX: 'auto', mt: 2 }}>
+                    <Table><TableHead><TableRow><TableCell>Станок</TableCell><TableCell>Участок</TableCell><TableCell align="right">Брак</TableCell><TableCell align="right">Доля брака</TableCell></TableRow></TableHead>
+                      <TableBody>{chatReply.result.machines.map((machine) => <TableRow key={machine.machine_code}><TableCell>{machine.machine_name}</TableCell><TableCell>{machine.area}</TableCell><TableCell align="right">{number(machine.defect_qty)}</TableCell><TableCell align="right">{percent(machine.defect_rate_percent)}</TableCell></TableRow>)}</TableBody>
+                    </Table>
+                  </Box>
+                )}
               </CardContent>
             </Card>
             <Typography className="footnote">Аналитика рассчитывается на основе данных производственной системы. Языковая модель формулирует запрос и поясняет результат.</Typography>

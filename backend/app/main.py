@@ -6,11 +6,12 @@ from sqlalchemy import text
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
-from backend.app.analytics import build_overview
+from backend.app.analytics import build_overview, compare_periods
 from backend.app.analytics_repository import (
     load_downtime_report,
     load_equipment_report,
     load_hourly_trend,
+    load_machine_defect_ranking,
     load_recent_production_records,
 )
 from backend.app.db import get_session
@@ -18,6 +19,8 @@ from backend.app.llm import explain_result, parse_analytics_intent
 from backend.app.schemas import (
     ChatQueryRequest,
     ChatQueryResponse,
+    ComparisonResponse,
+    MachineDefectRanking,
     DowntimeReportResponse,
     EquipmentReportResponse,
     HourlyTrendResponse,
@@ -49,6 +52,14 @@ def analytics_overview(
     return build_overview(records, last_shifts, data_source="postgresql")
 
 
+@app.get("/api/v1/analytics/comparison", response_model=ComparisonResponse, tags=["Аналитика"])
+def period_comparison(
+    last_shifts: int = Query(default=5, ge=1, le=30),
+    session: Session = Depends(get_session),
+) -> dict:
+    return compare_periods(load_recent_production_records(session, last_shifts * 2), last_shifts)
+
+
 @app.get(
     "/api/v1/analytics/hourly-trend",
     response_model=HourlyTrendResponse,
@@ -74,9 +85,13 @@ def hourly_trend(
 def downtime_report(
     last_shifts: int = Query(default=5, ge=1, le=30, description="Число последних смен"),
     area: str | None = Query(default=None, min_length=1, max_length=120),
+    min_minutes: float = Query(default=0, ge=0),
     session: Session = Depends(get_session),
 ) -> dict:
-    return load_downtime_report(session, last_shifts, area)
+    report = load_downtime_report(session, last_shifts, area)
+    if min_minutes:
+        report["events"] = [event for event in report["events"] if event["duration_minutes"] > min_minutes]
+    return report
 
 
 @app.get(
@@ -92,6 +107,15 @@ def equipment_report(
     return load_equipment_report(session, last_shifts, area)
 
 
+@app.get("/api/v1/analytics/machine-defects", response_model=MachineDefectRanking, tags=["Аналитика"])
+def machine_defects(
+    last_shifts: int = Query(default=5, ge=1, le=30),
+    area: str | None = Query(default=None, min_length=1, max_length=120),
+    session: Session = Depends(get_session),
+) -> dict:
+    return load_machine_defect_ranking(session, last_shifts, area)
+
+
 @app.post(
     "/api/v1/chat/query",
     response_model=ChatQueryResponse,
@@ -101,7 +125,7 @@ async def chat_query(
     request: ChatQueryRequest,
     session: Session = Depends(get_session),
 ) -> dict:
-    intent = await parse_analytics_intent(request.message)
+    intent = await parse_analytics_intent(request.message, request.previous_intent)
     if intent.needs_clarification:
         return {
             "answer": intent.clarification_question or "Уточните, пожалуйста, период или участок.",
@@ -115,7 +139,11 @@ async def chat_query(
             "result": None,
         }
 
-    if intent.kind == "hourly_trend":
+    if intent.kind == "machine_defects":
+        result = load_machine_defect_ranking(session, intent.last_shifts, intent.area)
+    elif intent.kind == "comparison":
+        result = compare_periods(load_recent_production_records(session, intent.last_shifts * 2), intent.last_shifts)
+    elif intent.kind == "hourly_trend":
         result = {
             "last_shifts": intent.last_shifts,
             "area": intent.area,

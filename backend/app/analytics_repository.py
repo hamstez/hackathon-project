@@ -448,3 +448,42 @@ def load_equipment_report(session: Session, last_shifts: int, area_name: str | N
         },
         "equipment": equipment,
     }
+
+
+def load_machine_defect_ranking(session: Session, last_shifts: int, area_name: str | None = None) -> dict:
+    shifts = _latest_shifts(session, last_shifts)
+    shift_ids = [shift.id for shift in shifts]
+    facts = (
+        select(ProductionFactHourly.machine_id.label("machine_id"),
+               func.sum(ProductionFactHourly.good_qty).label("good_qty"))
+        .where(ProductionFactHourly.shift_id.in_(shift_ids))
+        .group_by(ProductionFactHourly.machine_id).subquery()
+    )
+    defects = (
+        select(DefectFactHourly.machine_id.label("machine_id"),
+               func.sum(DefectFactHourly.defect_qty).label("defect_qty"))
+        .where(DefectFactHourly.shift_id.in_(shift_ids))
+        .group_by(DefectFactHourly.machine_id).subquery()
+    )
+    statement = (
+        select(Machine.code, Machine.name, Area.name.label("area"),
+               func.coalesce(facts.c.good_qty, 0).label("good_qty"),
+               func.coalesce(defects.c.defect_qty, 0).label("defect_qty"))
+        .select_from(Machine)
+        .join(ProductionLine, ProductionLine.id == Machine.line_id)
+        .join(Area, Area.id == ProductionLine.area_id)
+        .outerjoin(facts, facts.c.machine_id == Machine.id)
+        .outerjoin(defects, defects.c.machine_id == Machine.id)
+        .where((facts.c.machine_id.is_not(None)) | (defects.c.machine_id.is_not(None)))
+    )
+    if area_name:
+        statement = statement.where(Area.name == area_name)
+    rows = []
+    for row in session.execute(statement):
+        total = row.good_qty + row.defect_qty
+        if total:
+            rows.append({"machine_code": row.code, "machine_name": row.name, "area": row.area,
+                         "good_qty": int(row.good_qty), "defect_qty": int(row.defect_qty),
+                         "defect_rate_percent": round(row.defect_qty * 100 / total, 1)})
+    rows.sort(key=lambda row: (-row["defect_rate_percent"], row["machine_code"]))
+    return {"requested_shifts": last_shifts, "machines": rows[:3]}

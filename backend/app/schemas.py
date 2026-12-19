@@ -47,6 +47,17 @@ class OverviewResponse(ApiModel):
     data_source: Literal["demo", "postgresql"]
 
 
+class ComparisonPeriod(PeriodResponse):
+    totals: TotalsResponse
+
+
+class ComparisonResponse(ApiModel):
+    current: ComparisonPeriod
+    previous: ComparisonPeriod
+    comparable: bool
+    changes: dict[str, float | None]
+
+
 class HourlyPointResponse(ApiModel):
     work_date: date
     shift_number: int
@@ -109,8 +120,22 @@ class EquipmentReportResponse(ApiModel):
     equipment: list[EquipmentMetricResponse]
 
 
+class MachineDefectMetric(ApiModel):
+    machine_code: str
+    machine_name: str
+    area: str
+    good_qty: int
+    defect_qty: int
+    defect_rate_percent: float
+
+
+class MachineDefectRanking(ApiModel):
+    requested_shifts: int
+    machines: list[MachineDefectMetric]
+
+
 class AnalyticsIntent(ApiModel):
-    kind: Literal["overview", "hourly_trend", "downtime", "equipment", "unsupported"]
+    kind: Literal["overview", "hourly_trend", "downtime", "equipment", "comparison", "machine_defects", "unsupported"]
     last_shifts: int = Field(default=5, ge=1, le=30)
     area: str | None = Field(default=None, min_length=1, max_length=120)
     needs_clarification: bool = False
@@ -119,9 +144,10 @@ class AnalyticsIntent(ApiModel):
 
 class ChatQueryRequest(ApiModel):
     message: str = Field(min_length=1, max_length=1000)
+    previous_intent: AnalyticsIntent | None = None
 
 
 class ChatQueryResponse(ApiModel):
     answer: str
     intent: AnalyticsIntent | None
-    result: OverviewResponse | HourlyTrendResponse | DowntimeReportResponse | EquipmentReportResponse | None
+    result: OverviewResponse | HourlyTrendResponse | DowntimeReportResponse | EquipmentReportResponse | ComparisonResponse | MachineDefectRanking | None

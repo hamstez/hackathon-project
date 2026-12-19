@@ -22,6 +22,26 @@ def _percentage(numerator: int, denominator: int) -> float | None:
     return float(value.quantize(Decimal("0.1"), rounding=ROUND_HALF_UP))
 
 
+def compare_periods(records: list[ProductionRecord], last_shifts: int) -> dict:
+    """Сравнивает последние смены с предшествующим равным числом смен."""
+    shifts = sorted({row.shift for row in records})
+    current_ids = set(shifts[-last_shifts:])
+    previous_ids = set(shifts[-2 * last_shifts:-last_shifts])
+    current = build_overview([row for row in records if row.shift in current_ids], last_shifts)
+    previous = build_overview([row for row in records if row.shift in previous_ids], last_shifts)
+    comparable = len(current_ids) == len(previous_ids) == last_shifts
+    current_totals, previous_totals = current["totals"], previous["totals"]
+    changes = {}
+    for key in ("planned_qty", "good_qty", "defect_qty"):
+        changes[key] = _percentage(current_totals[key] - previous_totals[key], previous_totals[key]) if comparable else None
+    for key in ("plan_deviation_percent", "defect_rate_percent"):
+        a, b = current_totals[key], previous_totals[key]
+        changes[key] = round(a - b, 1) if comparable and a is not None and b is not None else None
+    return {"current": current["period"] | {"totals": current_totals},
+            "previous": previous["period"] | {"totals": previous_totals},
+            "comparable": comparable, "changes": changes}
+
+
 def build_overview(
     records: list[ProductionRecord], last_shifts: int, *, data_source: str = "demo"
 ) -> dict:

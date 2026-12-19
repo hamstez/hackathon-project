@@ -74,16 +74,28 @@ export type EquipmentReport = {
   }[]
 }
 
+export type Comparison = {
+  current: Overview['period'] & { totals: Metrics }
+  previous: Overview['period'] & { totals: Metrics }
+  comparable: boolean
+  changes: Record<string, number | null>
+}
+
+export type MachineDefectRanking = {
+  requested_shifts: number
+  machines: { machine_code: string; machine_name: string; area: string; good_qty: number; defect_qty: number; defect_rate_percent: number }[]
+}
+
 export type ChatReply = {
   answer: string
   intent: {
-    kind: 'overview' | 'hourly_trend' | 'downtime' | 'equipment' | 'unsupported'
+    kind: 'overview' | 'hourly_trend' | 'downtime' | 'equipment' | 'comparison' | 'machine_defects' | 'unsupported'
     last_shifts: number
     area: string | null
     needs_clarification: boolean
     clarification_question: string | null
   } | null
-  result: Overview | HourlyTrend | null
+  result: Overview | HourlyTrend | DowntimeReport | EquipmentReport | Comparison | MachineDefectRanking | null
 }
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
@@ -106,11 +118,12 @@ export const api = {
     if (area) query.set('area', area)
     return request<HourlyTrend>(`/api/v1/analytics/hourly-trend?${query}`)
   },
-  downtime: (shifts: number) => request<DowntimeReport>(`/api/v1/analytics/downtime?last_shifts=${shifts}`),
+  downtime: (shifts: number, minMinutes = 0) => request<DowntimeReport>(`/api/v1/analytics/downtime?last_shifts=${shifts}&min_minutes=${minMinutes}`),
   equipment: (shifts: number) => request<EquipmentReport>(`/api/v1/analytics/equipment?last_shifts=${shifts}`),
-  ask: (message: string) =>
+  comparison: (shifts: number) => request<Comparison>(`/api/v1/analytics/comparison?last_shifts=${shifts}`),
+  ask: (message: string, previousIntent: ChatReply['intent'] = null) =>
     request<ChatReply>('/api/v1/chat/query', {
       method: 'POST',
-      body: JSON.stringify({ message }),
+      body: JSON.stringify({ message, previous_intent: previousIntent }),
     }),
 }
