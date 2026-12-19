@@ -157,7 +157,7 @@ function Dashboard() {
             <Box><Typography variant="h4">Обзор цеха</Typography><Typography color="text.secondary" sx={{ mt: 0.7 }}>{dateRange}</Typography></Box>
             <Stack direction="row" spacing={1}>
               <FormControl size="small" sx={{ minWidth: 145 }}>
-                <Select<string> value={shiftType} onChange={(event) => setShiftType(event.target.value)} aria-label="Тип смены для сводки">
+                <Select<string> value={shiftType} displayEmpty renderValue={(value) => value === "night" ? "Ночные" : value === "day" ? "Дневные" : "Все смены"} onChange={(event) => setShiftType(event.target.value)} aria-label="Тип смены для сводки">
                   <MenuItem value="">Все смены</MenuItem>
                   <MenuItem value="day">Дневные</MenuItem>
                   <MenuItem value="night">Ночные</MenuItem>
