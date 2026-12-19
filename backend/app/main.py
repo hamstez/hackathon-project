@@ -209,6 +209,12 @@ async def chat_query(
             "result": None,
         }
 
+    if intent.date_from and intent.date_to and intent.date_from > intent.date_to:
+        return {"answer": "Начальная дата должна быть раньше конечной.", "intent": intent, "result": None}
+    if intent.date_from or intent.date_to:
+        if intent.kind in ("comparison", "week_comparison"):
+            return {"answer": "Уточните сравнение периодов. Для сравнения недель или смен задайте вопрос без диапазона дат.", "intent": intent, "result": None}
+        session.info["date_range"] = (intent.date_from, intent.date_to)
     if intent.shift_type and intent.kind not in ("overview", "hourly_trend", "downtime", "equipment", "machine_defects", "diagnostics", "comparison", "week_comparison"):
         return {"answer": "Для этого отчёта фильтр типа смены пока недоступен.", "intent": intent, "result": None}
     if intent.kind == "orders":
@@ -242,7 +248,7 @@ async def chat_query(
         records = load_recent_production_records(session, intent.last_shifts, shift_type=intent.shift_type, line_name=intent.line, machine_code=intent.machine)
         if intent.area:
             records = [record for record in records if record.area == intent.area]
-        result = build_overview(records, intent.last_shifts, data_source="postgresql")
+        result = build_overview(records, len({r.shift for r in records}) if session.info.get("date_range") and records else intent.last_shifts, data_source="postgresql")
 
     answer = await explain_result(request.message, result)
     return {"answer": answer, "intent": intent, "result": result}

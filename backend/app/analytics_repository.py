@@ -26,7 +26,9 @@ def load_recent_production_records(
     План, годный выпуск и брак предварительно агрегируются отдельно по станку и
     смене: так несколько причин брака не размножают суммы плана и выпуска при JOIN.
     """
-    if shift_ids is not None:
+    if shift_ids is None and session.info.get("date_range"):
+        recent_shift_ids = [s.id for s in _latest_shifts(session, last_shifts, shift_type)]
+    elif shift_ids is not None:
         recent_shift_ids = shift_ids
     elif shift_type:
         from zoneinfo import ZoneInfo
@@ -217,9 +219,17 @@ def load_hourly_trend(
         statement = statement.where(ProductionLine.name == line_name)
     if machine_code:
         statement = statement.where(Machine.code == machine_code)
-    rows = session.execute(statement).all()
+    hourly = statement.order_by(None).subquery("hourly_totals")
+    running = func.sum(hourly.c.good_qty).over(
+        partition_by=hourly.c.name, order_by=(hourly.c.work_date, hourly.c.hour_start),
+        rows=(None, 0)
+    ).label("cumulative_good_qty")
+    rows = session.execute(select(hourly, running).order_by(
+        hourly.c.work_date, hourly.c.hour_start, hourly.c.name
+    )).all()
     return [
         {
+            "cumulative_good_qty": int(row.cumulative_good_qty),
             "work_date": row.work_date.isoformat(),
             "shift_number": row.shift_number,
             "hour_start": row.hour_start.isoformat(),
@@ -234,6 +244,14 @@ def load_hourly_trend(
 
 def _latest_shifts(session: Session, last_shifts: int, shift_type: str | None = None) -> list[Shift]:
     statement = select(Shift).order_by(Shift.work_date.desc(), Shift.shift_number.desc())
+    date_range = session.info.get("date_range")
+    if date_range:
+        start, end = date_range
+        if start:
+            statement = statement.where(Shift.work_date >= start)
+        if end:
+            statement = statement.where(Shift.work_date <= end)
+        last_shifts = None
     if not shift_type:
         return list(reversed(list(session.scalars(statement.limit(last_shifts)))))
     from zoneinfo import ZoneInfo
@@ -243,7 +261,7 @@ def _latest_shifts(session: Session, last_shifts: int, shift_type: str | None = 
         hour = shift.starts_at.astimezone(zone).hour
         if (hour >= 22 or hour < 6) == (shift_type == "night"):
             selected.append(shift)
-            if len(selected) == last_shifts:
+            if last_shifts is not None and len(selected) == last_shifts:
                 break
     return list(reversed(selected))
 

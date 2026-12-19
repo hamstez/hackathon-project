@@ -83,6 +83,7 @@ class HourlyPointResponse(ApiModel):
     work_date: date
     shift_number: int
     hour_start: datetime
+    cumulative_good_qty: int = 0
     area: str
     planned_qty: int
     good_qty: int
@@ -192,6 +193,8 @@ class OrdersResponse(ApiModel):
 
 class AnalyticsIntent(ApiModel):
     kind: Literal["overview", "hourly_trend", "downtime", "equipment", "comparison", "machine_defects", "week_comparison", "diagnostics", "orders", "unsupported"]
+    date_from: date | None = None
+    date_to: date | None = None
     order_status: str | None = Field(default=None, max_length=30)
     last_shifts: int = Field(default=5, ge=1, le=30)
     area: str | None = Field(default=None, min_length=1, max_length=120)
